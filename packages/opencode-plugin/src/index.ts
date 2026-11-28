@@ -10,7 +10,7 @@ Workflow:
    - GPT 6.1 Terra (alias "terra"): dummy/mechanical work; cheapest.
 2. codex_send_task with the goal plus explicit, checkable acceptance criteria and constraints.
 3. codex_wait_for_turn (60s default). If it returns running, inspect progress and call it again.
-4. Verify the nerd's claimed evidence yourself (get_changes, re-run tests) before reporting back.
+4. Verify the claimed result yourself (get_changes, re-run tests) before reporting back.
 5. codex_close_session when finished.
 
 Do not delegate goal-setting, product/design judgment, or ambiguous research; the nerd is for bounded, checkable work.
@@ -38,7 +38,7 @@ export default Plugin.define({
       editor.add({
         name: "nerd",
         description:
-          "Delegate a bounded, checkable task to a Codex nerd (Astra/Sol/Terra model routing, evidence required).",
+          "Delegate a bounded, checkable task to a Codex nerd (Astra/Sol/Terra model routing, explicit acceptance criteria).",
         execute: async ({ sessionID, prompt, delivery }) => {
           const text = prompt.text.trim();
           await ctx.session.prompt({

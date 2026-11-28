@@ -104,7 +104,7 @@ Then codex_send_task:
     2. node --test passes.
     3. The report includes the command and exit code.
   Constraints: no new dependencies; do not touch src/old.ts.
-Then codex_wait_for_turn and report the RESULT/CHANGES/EVIDENCE.
+Then codex_wait_for_turn and summarize the final report.
 ```
 
 After the turn completes, read `get_changes` and re-run `node --test` yourself. If the report claims something you cannot reproduce, send a follow-up with the discrepancy rather than accepting it.

@@ -18,7 +18,6 @@ A session is a Codex **thread**. It owns:
 - sandbox (`read-only` / `workspace-write` / `danger-full-access`),
 - default reasoning effort (inherited by turns unless overridden),
 - approvals (`auto_review` / `never`),
-- the nerd developer contract + optional preset/caller instructions,
 - title, preview, token usage, warnings, pending approval,
 - an in-memory map of recent turns.
 
@@ -64,7 +63,7 @@ Turn statuses exposed to callers: `running`, `completed`, `failed`,
   "session_id": "…",
   "turn_id": "…",
   "state": "completed",
-  "report": "RESULT: pass\n…",
+  "report": "Implemented slugify and added node:test coverage.\n…",
   "structured": { "…": "only when output_schema was supplied" },
   "evidence": [{ "command": "npm test", "exit_code": 0, "status": "completed" }],
   "changed_files": ["src/add.ts"],
@@ -82,8 +81,8 @@ items. The server does not claim tests passed; it reports what Codex executed.
 
 - `interrupt_turn` calls `turn/interrupt`; wait for the terminal `interrupted`
   status before sending a replacement task.
-- `fork_session` calls `thread/fork`, optionally through `last_turn_id`, with an
-  optional model and extra instructions. Forks are independent sessions.
+- `fork_session` calls `thread/fork`, optionally through `last_turn_id` and with
+  an optional model. Forks are independent sessions.
 - `close_session` detaches (unsubscribe), archives, or deletes. Active turns are
   interrupted first. Delete requires `confirm: true`.
 

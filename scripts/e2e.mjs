@@ -96,7 +96,7 @@ try {
       acceptance_criteria: [
         "hello.ts exists and exports add",
         "node --test passes",
-        "the final report includes the command and exit code",
+        "the test file is committed to the workspace",
       ],
       constraints: ["do not add dependencies", "only use node:test"],
     },
@@ -125,8 +125,8 @@ try {
   check(result?.structuredContent?.state === "completed", "turn completes");
   check(
     typeof result?.structuredContent?.report === "string" &&
-      result.structuredContent.report.includes("EVIDENCE"),
-    "report includes the evidence section",
+      result.structuredContent.report.trim().length > 0,
+    "turn returns a final report",
   );
 
   const hello = path.join(workspace, "hello.ts");

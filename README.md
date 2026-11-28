@@ -4,7 +4,7 @@
 
 GPT-class models are exceptional at hard, standardized, strongly-rewarded tasks — implementing a precise plan, fixing a reproducible bug, reviewing a diff, writing tests, solving a constrained algorithm, verifying a migration. They are poor at setting goals, making global trade-offs, and deciding what "good" means.
 
-`codex-the-nerd` wraps Codex as a **disciplined subagent MCP service**. The calling agent keeps ownership of goals and judgment; the nerd gets a bounded assignment, a strict contract, and the obligation to return evidence.
+`codex-the-nerd` wraps Codex as a **disciplined subagent MCP service**. The calling agent keeps ownership of goals and judgment; the server provides session management, workspace containment, model routing, and a clean assignment channel.
 
 ## What the nerd is for
 
@@ -85,10 +85,10 @@ npx -y codex-the-nerd@0.1.0 doctor
 
 ## The delegation loop
 
-1. **`start_session`** — create a Codex thread in the workspace. Choose a model, sandbox, and preset. The session receives the nerd contract.
-2. **`send_task`** — send the goal plus checkable acceptance criteria, constraints, and required evidence. It returns a turn id immediately.
+1. **`start_session`** — create a Codex thread in the workspace. Choose a model, sandbox, and approval policy.
+2. **`send_task`** — send the goal plus checkable acceptance criteria and constraints. They are passed through as the assignment prompt; it returns a turn id immediately.
 3. **`wait_for_turn`** — block until the turn ends (60s default, 300s max). On timeout it returns `running`; call it again. Progress notifications keep host idle timeouts alive.
-4. **Verify** — inspect the `RESULT / CHANGES / EVIDENCE / RISKS / FOLLOW_UPS` report, `get_changes`, and re-run the claimed verification yourself.
+4. **Verify** — inspect the final report and `get_changes`, then re-run the claimed verification yourself.
 5. **Manage** — `interrupt_turn` for a wrong direction, `fork_session` for a parallel alternative, `close_session` when finished.
 
 Every turn is persisted by Codex. A session id is the Codex thread id, so sessions survive MCP restarts and can be resumed.
@@ -97,7 +97,7 @@ Every turn is persisted by Codex. A session id is the Codex thread id, so sessio
 
 | Tool | Purpose |
 | --- | --- |
-| `start_session` | Create a Codex thread bound to workspace, model, sandbox, and nerd contract |
+| `start_session` | Create a Codex thread bound to workspace, model, sandbox, and approvals |
 | `send_task` | Send a self-contained assignment (never blocks) |
 | `wait_for_turn` | Wait for the terminal report, evidence, and changed files |
 | `get_session` | Status, usage, pending approval, last report |

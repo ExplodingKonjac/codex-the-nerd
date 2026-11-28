@@ -2,7 +2,7 @@
 
 The server key is `codex`. Claude Code exposes tools as
 `mcp__plugin_codex-nerd_codex__<tool>`; OpenCode as `codex_<tool>`; Antigravity
-usually shows the declared tool name. The descriptions below are the contract
+usually shows the declared tool name. The descriptions below are the interface
 the calling model sees (abbreviated here).
 
 Every tool returns a text result plus `structuredContent`. Errors return
@@ -31,8 +31,6 @@ Create a Codex thread in a workspace.
 | `reasoning_effort` | enum? | Default for subsequent turns (`low` … `ultra`, model-dependent). |
 | `sandbox` | enum | `read-only`, `workspace-write` (default), `danger-full-access`. |
 | `approvals` | enum | `auto_review` (default) or `never`. |
-| `preset` | enum? | `implement`, `review`, `debug`, `test`, `verify`, `algorithm`. |
-| `instructions` | string? | Extra instructions inside the nerd contract. |
 | `ephemeral` | boolean | Do not persist the thread. |
 
 Returns `session_id`, resolved workspace/model/sandbox/approvals, `managed`, and
@@ -43,8 +41,8 @@ warnings (including auto-review fallback).
 Send a self-contained assignment. Returns immediately.
 
 Key fields: `session_id`, `task`, `acceptance_criteria[]`, `constraints[]`,
-`preset?`, `output_schema?`, `model?`, `reasoning_effort?`, `mode` (`auto` |
-`steer`), `images[]`.
+`output_schema?`, `model?`, `reasoning_effort?`, `mode` (`auto` | `steer`),
+`images[]`.
 
 `auto` steers an active turn when possible, otherwise starts a new turn.
 `steer` requires an active turn. The wrapped prompt is:
@@ -54,7 +52,6 @@ ASSIGNMENT
 Goal: ...
 Acceptance criteria: ...
 Constraints: ...
-Evidence required: ...
 ```
 
 Returns `{ session_id, turn_id, state: "started" | "steered" }`.
@@ -92,9 +89,9 @@ remain. The terminal turn is reported as `interrupted`.
 
 ## `fork_session`
 
-Fork a thread, optionally through `last_turn_id`, with an optional model and
-extra instructions. Returns a new `session_id`. Use it for parallel
-alternatives; forks are independent.
+Fork a thread, optionally through `last_turn_id`, with an optional model.
+Returns a new `session_id`. Use it for parallel alternatives; forks are
+independent.
 
 ## `get_transcript`
 
@@ -136,7 +133,7 @@ default lists.
 
 | Prompt | Purpose |
 | --- | --- |
-| `implement_task` | Bounded implementation with acceptance criteria and evidence |
+| `implement_task` | Bounded implementation with checkable acceptance criteria |
 | `review_code` | Demanding review with file:line findings |
 | `debug_failure` | Reproduction, root cause, minimal fix, regression test |
 | `verify_changes` | Independent verification; no edits |

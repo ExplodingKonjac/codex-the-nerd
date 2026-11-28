@@ -5,7 +5,6 @@ import {
   modelRoutingTable,
   type NerdConfig,
   NerdError,
-  PRESETS,
   type SessionManager,
 } from "@codex-the-nerd/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -21,8 +20,6 @@ import {
 } from "./render";
 
 const MODEL_ROUTING_BLOCK = modelRoutingTable();
-
-const PRESET_ENUM = z.enum(["implement", "review", "debug", "test", "verify", "algorithm"]);
 
 const MODEL_FIELD = z
   .string()
@@ -112,7 +109,7 @@ export function registerTools(context: ToolContext): void {
     "start_session",
     {
       title: "Start a Codex nerd session",
-      description: `Create a Codex "nerd" session in an existing workspace. The session is bound to a model and sandbox, and receives the strict nerd contract (acceptance criteria, smallest change, evidence required, structured report). Returns a session_id used by all other tools.
+      description: `Create a Codex session in an existing workspace. The session is bound to a model, sandbox, and approval policy. Returns a session_id used by all other tools.
 
 Pick the model deliberately:
 ${MODEL_ROUTING_BLOCK}
@@ -125,14 +122,6 @@ Use Sol for general implementation/review/debugging, Terra for mechanical work, 
         reasoning_effort: EFFORT_FIELD,
         sandbox: SANDBOX_FIELD,
         approvals: APPROVALS_FIELD,
-        preset: PRESET_ENUM.optional().describe(
-          `Nerd preset. One of: ${PRESETS.map((preset) => preset.name).join(", ")}.`,
-        ),
-        instructions: z
-          .string()
-          .max(20_000)
-          .optional()
-          .describe("Extra session-level instructions applied within the nerd contract."),
         ephemeral: z.boolean().default(false).describe("Do not persist the Codex thread to disk."),
       },
       annotations: {
@@ -151,8 +140,6 @@ Use Sol for general implementation/review/debugging, Terra for mechanical work, 
           ...(args.reasoning_effort ? { reasoningEffort: args.reasoning_effort } : {}),
           sandbox: args.sandbox,
           approvals: args.approvals,
-          ...(args.preset ? { preset: args.preset } : {}),
-          ...(args.instructions ? { instructions: args.instructions } : {}),
           ephemeral: args.ephemeral,
         });
         return ok(renderSession(session), session);
@@ -166,9 +153,9 @@ Use Sol for general implementation/review/debugging, Terra for mechanical work, 
     "send_task",
     {
       title: "Send a task to the nerd",
-      description: `Give the nerd a self-contained assignment. Returns a turn_id immediately; it never waits for completion. The nerd keeps the session's prior context, so do not repeat the whole brief.
+      description: `Give the subagent a self-contained assignment. Returns a turn_id immediately; it never waits for completion. The session keeps the prior context, so do not repeat the whole brief.
 
-Always provide acceptance criteria: checkable statements that define done. The nerd will restate them and stop if the goal is not checkable. Evidence required is built into the contract (commands, exit codes, tests, paths).
+The task, acceptance criteria, and constraints are sent as the assignment prompt.
 
 Model routing (per-turn override):
 ${MODEL_ROUTING_BLOCK}`,
@@ -187,7 +174,6 @@ ${MODEL_ROUTING_BLOCK}`,
           .describe(
             "Hard constraints: files to avoid, APIs, performance, style, do-not-touch rules.",
           ),
-        preset: PRESET_ENUM.optional().describe("Emphasis preset for this assignment."),
         output_schema: z
           .record(z.unknown())
           .optional()
@@ -219,7 +205,6 @@ ${MODEL_ROUTING_BLOCK}`,
           task: args.task,
           ...(args.acceptance_criteria ? { acceptanceCriteria: args.acceptance_criteria } : {}),
           ...(args.constraints ? { constraints: args.constraints } : {}),
-          ...(args.preset ? { preset: args.preset } : {}),
           ...(args.output_schema !== undefined ? { outputSchema: args.output_schema } : {}),
           ...(args.model ? { model: args.model } : {}),
           ...(args.reasoning_effort ? { reasoningEffort: args.reasoning_effort } : {}),
@@ -240,7 +225,7 @@ ${MODEL_ROUTING_BLOCK}`,
     "wait_for_turn",
     {
       title: "Wait for a nerd turn",
-      description: `Wait until the latest (or specified) turn completes, fails, or is interrupted. Returns the final RESULT/CHANGES/EVIDENCE/RISKS report, observed commands with exit codes, changed files, and usage. On timeout it returns state="running" with the latest step — that is not an error; call it again. Progress notifications keep host idle timeouts alive.
+      description: `Wait until the latest (or specified) turn completes, fails, or is interrupted. Returns the final assistant message, observed commands with exit codes, changed files, and usage. On timeout it returns state="running" with the latest step — that is not an error; call it again. Progress notifications keep host idle timeouts alive.
 
 The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSeconds}s).`,
       inputSchema: {
@@ -389,11 +374,6 @@ The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSec
           .optional()
           .describe("Fork through this completed turn, inclusive."),
         model: MODEL_FIELD,
-        instructions: z
-          .string()
-          .max(20_000)
-          .optional()
-          .describe("Extra developer instructions for the fork."),
       },
       annotations: {
         readOnlyHint: false,
@@ -407,7 +387,6 @@ The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSec
         const session = await manager.forkSession(args.session_id, {
           ...(args.last_turn_id ? { lastTurnId: args.last_turn_id } : {}),
           ...(args.model ? { model: args.model } : {}),
-          ...(args.instructions ? { instructions: args.instructions } : {}),
         });
         return ok(renderSession(session), session);
       } catch (error) {

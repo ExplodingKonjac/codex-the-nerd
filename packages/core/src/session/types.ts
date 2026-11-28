@@ -161,8 +161,6 @@ export interface StartSessionOptions {
   reasoningEffort?: string;
   sandbox?: "read-only" | "workspace-write" | "danger-full-access";
   approvals?: ApprovalMode;
-  preset?: string;
-  instructions?: string;
   ephemeral?: boolean;
 }
 
@@ -170,7 +168,6 @@ export interface SendTaskOptions {
   task: string;
   acceptanceCriteria?: string[];
   constraints?: string[];
-  preset?: string;
   outputSchema?: unknown;
   model?: string;
   reasoningEffort?: string;

@@ -7,7 +7,7 @@ import type { NerdConfig } from "../config";
 import { NerdError } from "../errors";
 import type { Logger } from "../logger";
 import { resolveModel, routingForModelId } from "../model-routing";
-import { buildDeveloperInstructions, buildTaskPrompt } from "../prompts";
+import { buildTaskPrompt } from "../prompts";
 import type {
   ApprovalsReviewer,
   AskForApproval,
@@ -190,17 +190,12 @@ export class SessionManager {
     }
 
     const approvals: ApprovalMode = options.approvals ?? "auto_review";
-    const developerInstructions = buildDeveloperInstructions({
-      preset: options.preset,
-      instructions: options.instructions,
-    });
 
     let response = await this.startThreadAttempt({
       workspace: workspace.path,
       modelId: model.id,
       sandbox,
       approvals,
-      developerInstructions,
       ephemeral: options.ephemeral ?? false,
     });
     let effectiveApprovals = approvals;
@@ -218,7 +213,6 @@ export class SessionManager {
         modelId: model.id,
         sandbox,
         approvals: "never",
-        developerInstructions,
         ephemeral: options.ephemeral ?? false,
       });
     }
@@ -285,7 +279,6 @@ export class SessionManager {
     modelId: string;
     sandbox: SandboxMode;
     approvals: ApprovalMode;
-    developerInstructions: string;
     ephemeral: boolean;
   }): Promise<Awaited<ReturnType<CodexClient["startThread"]>> | NerdError> {
     const approvalPolicy: AskForApproval =
@@ -299,7 +292,6 @@ export class SessionManager {
         sandbox: input.sandbox,
         approvalPolicy,
         approvalsReviewer,
-        developerInstructions: input.developerInstructions,
         threadSource: THREAD_SOURCE,
         ephemeral: input.ephemeral,
       });
@@ -577,18 +569,14 @@ export class SessionManager {
 
   async forkSession(
     threadId: string,
-    options: { lastTurnId?: string; model?: string; instructions?: string } = {},
+    options: { lastTurnId?: string; model?: string } = {},
   ): Promise<SessionSnapshot> {
     const session = await this.ensureSession(threadId);
     const model = options.model ? resolveModel(options.model) : null;
-    const developerInstructions = options.instructions
-      ? buildDeveloperInstructions({ instructions: options.instructions })
-      : undefined;
     const response = await this.client.forkThread({
       threadId: session.threadId,
       ...(options.lastTurnId ? { lastTurnId: options.lastTurnId } : {}),
       ...(model ? { model: model.id } : {}),
-      ...(developerInstructions ? { developerInstructions } : {}),
       excludeTurns: true,
     });
     const routing = routingForModelId(response.model);
@@ -972,7 +960,6 @@ export class SessionManager {
       task: options.task,
       ...(options.acceptanceCriteria ? { acceptanceCriteria: options.acceptanceCriteria } : {}),
       ...(options.constraints ? { constraints: options.constraints } : {}),
-      ...(options.preset ? { preset: options.preset } : {}),
     });
     const input: UserInput[] = [{ type: "text", text, text_elements: [] }];
     for (const image of options.images ?? []) {

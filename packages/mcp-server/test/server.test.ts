@@ -63,6 +63,8 @@ describe("MCP server surface", () => {
     expect(start?.description).toContain("GPT 6.2 Sol");
     expect(start?.description).toContain("GPT 6.1 Terra");
     expect(start?.annotations?.readOnlyHint).toBe(false);
+    expect(start?.inputSchema.properties).not.toHaveProperty("preset");
+    expect(start?.inputSchema.properties).not.toHaveProperty("instructions");
 
     const wait = tools.tools.find((tool) => tool.name === "wait_for_turn");
     expect(wait?.annotations?.readOnlyHint).toBe(true);

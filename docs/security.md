@@ -72,10 +72,10 @@ policy explicit, narrow the scope, or run it interactively in Codex.
 
 ## Prompt injection and untrusted content
 
-The nerd reads repository files and command output. Treat its report as
-untrusted claims, especially when it summarizes a file or a web page. The nerd
-contract tells it to quote evidence, but the calling agent must still verify.
-Never let a nerd's report authorize a destructive action on its own.
+The subagent reads repository files and command output. Treat its report as
+untrusted claims, especially when it summarizes a file or a web page, and verify
+before acting on it. Never let a subagent's report authorize a destructive
+action on its own.
 
 ## Supply chain
 

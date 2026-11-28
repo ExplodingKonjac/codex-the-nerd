@@ -68,8 +68,6 @@ and any skill/rule wording. Tests assert the agent-facing table.
   `description` frontmatter. They are shared by Claude Code and Antigravity.
 - MCP prompts live in `packages/mcp-server/src/prompts.ts`; keep them thin
   wrappers over the tools.
-- Presets live in `packages/core/src/prompts.ts`; update the preset enum in the
-  tool schema if adding one.
 
 ## Versioning and release
 

@@ -5,7 +5,7 @@ description: When a task is hard but bounded and checkable, delegate it to the C
 
 # Delegate hard, bounded work to the Codex nerd
 
-The nerd is a Codex subagent with a strict contract: restate acceptance criteria, make the smallest change, require evidence, and finish with `RESULT / CHANGES / EVIDENCE / RISKS / FOLLOW_UPS`.
+Put the goal, acceptance criteria, constraints, and the evidence you expect into the assignment itself.
 
 Use the codex MCP tools:
 

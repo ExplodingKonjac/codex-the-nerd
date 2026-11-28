@@ -1,7 +1,7 @@
 # codex-the-nerd
 
 Codex as a disciplined subagent MCP service: hard, bounded, checkable work with
-acceptance criteria and evidence-required reports.
+deliberate model routing.
 
 ```bash
 npx -y codex-the-nerd@0.1.0 doctor

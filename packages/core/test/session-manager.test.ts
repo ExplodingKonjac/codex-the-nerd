@@ -55,7 +55,7 @@ afterEach(async () => {
 });
 
 describe("SessionManager", () => {
-  it("starts a session with the nerd contract, model routing, and auto-review", async () => {
+  it("starts a session with model routing and auto-review", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
     const manager = makeManager(workspace, fake);
@@ -78,9 +78,9 @@ describe("SessionManager", () => {
       approvalsReviewer: "auto_review",
       threadSource: "codex-the-nerd",
     });
-    expect((start?.params as { developerInstructions: string }).developerInstructions).toContain(
-      "You are the Nerd",
-    );
+    expect(
+      (start?.params as { developerInstructions?: string }).developerInstructions,
+    ).toBeUndefined();
     await manager.shutdown();
   });
 
@@ -124,8 +124,15 @@ describe("SessionManager", () => {
     });
     expect(sent.state).toBe("started");
 
+    const turnStart = fake.calls.find((call) => call.method === "turn/start");
+    const promptText =
+      (turnStart?.params as { input: Array<{ text?: string }> }).input[0]?.text ?? "";
+    expect(promptText).toContain("Acceptance criteria:");
+    expect(promptText).toContain("do not touch src/old.ts");
+    expect(promptText).not.toContain("Nerd");
+
     fake.completeTurn(session.session_id, sent.turn_id, {
-      text: "RESULT: pass\nCHANGES: src/add.ts\nEVIDENCE: npm test",
+      text: "Implemented src/add.ts and ran npm test.",
       commands: [{ command: "npm test", exitCode: 0, output: "1 passed" }],
       files: [{ path: "src/add.ts", diff: "+export const add = (a,b) => a+b" }],
     });
@@ -133,7 +140,7 @@ describe("SessionManager", () => {
     const result = await manager.waitForTurn(session.session_id, { timeoutSeconds: 2 });
     expect(result.state).toBe("completed");
     expect(result.next).toBe("done");
-    expect(result.report).toContain("RESULT: pass");
+    expect(result.report).toContain("Implemented src/add.ts");
     expect(result.evidence[0]).toMatchObject({ command: "npm test", exit_code: 0 });
     expect(result.changed_files).toContain("src/add.ts");
 
@@ -296,9 +303,7 @@ describe("SessionManager", () => {
     const listed = await manager.listSessions({ workspace, managedOnly: true });
     expect(listed.sessions.map((entry) => entry.session_id)).toContain(session.session_id);
 
-    const forked = await manager.forkSession(session.session_id, {
-      instructions: "try another way",
-    });
+    const forked = await manager.forkSession(session.session_id);
     expect(forked.session_id).not.toBe(session.session_id);
 
     const transcript = await manager.transcript(session.session_id, { limit: 10 });

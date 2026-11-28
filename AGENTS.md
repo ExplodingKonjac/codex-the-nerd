@@ -5,8 +5,8 @@ Guidance for contributors and coding agents working in this repository.
 ## What this repo is
 
 `codex-the-nerd` wraps Codex as a disciplined subagent MCP service. The core
-value is the **contract**, not the plumbing: bounded tasks, checkable acceptance
-criteria, evidence-required reports, and deliberate model routing.
+value is **integration discipline**: bounded tasks, checkable acceptance
+criteria, deliberate model routing, and verifiable results.
 
 ## Layout
 
