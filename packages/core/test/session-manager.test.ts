@@ -205,6 +205,21 @@ describe("SessionManager", () => {
     await manager.shutdown();
   });
 
+  it("releases waiters when the app-server crashes", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+    await manager.sendTask(session.session_id, { task: "long task" });
+
+    const waiting = manager.waitForTurn(session.session_id, { timeoutSeconds: 5 });
+    fake.emitExit();
+    const result = await waiting;
+    expect(result.state).toBe("cancelled");
+    expect(result.next).toBe("done");
+    await manager.shutdown();
+  });
+
   it("declines approval requests and records them on the session", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();

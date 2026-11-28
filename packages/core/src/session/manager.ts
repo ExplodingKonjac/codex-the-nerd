@@ -113,6 +113,7 @@ export class SessionManager {
   private modelsFetchedAt = 0;
   private modelWarnings: string[] = [];
   private shuttingDown = false;
+  private crashedAt: number | null = null;
 
   constructor(options: SessionManagerOptions) {
     this.config = options.config;
@@ -136,10 +137,20 @@ export class SessionManager {
     this.client.onNotification((notification) => this.handleNotification(notification));
     this.client.onServerRequest((request) => this.handleServerRequest(request));
     this.client.onExit(({ code, signal }) => {
+      this.crashedAt = this.now();
       for (const session of this.sessions.values()) {
         session.warnings.push(
           `Codex app-server exited (code ${code ?? "null"}, signal ${signal ?? "null"}); session state may be stale.`,
         );
+        session.activeTurnId = null;
+        session.status = "systemError";
+        if (session.turnTimer) {
+          clearTimeout(session.turnTimer);
+          session.turnTimer = undefined;
+        }
+      }
+      for (const waiters of this.waiters.values()) {
+        for (const waiter of waiters) waiter.resolve("cancelled");
       }
     });
   }
@@ -256,6 +267,7 @@ export class SessionManager {
       warnings: dedupeWarnings(warnings),
     };
     this.sessions.set(session.threadId, session);
+    this.crashedAt = null;
     this.logger.info("session started", {
       sessionId: session.threadId,
       workspace: session.workspace,
@@ -453,6 +465,7 @@ export class SessionManager {
     session.activeTurnId = turn.id;
     session.lastTurnId = turn.id;
     session.updatedAt = this.now();
+    this.crashedAt = null;
     this.armTurnTimer(session, turn.id);
 
     this.logger.info("turn started", {
@@ -480,6 +493,19 @@ export class SessionManager {
     if (turn.status !== "inProgress") {
       await this.ensureHydrated(session, turn);
       return this.buildWaitResult(session, turn);
+    }
+
+    if (this.crashedAt !== null) {
+      return {
+        ...this.buildTurnSnapshot(turn, session.workspace),
+        session_id: session.threadId,
+        state: "cancelled",
+        next: "done",
+        usage: session.usage,
+        warnings: this.warningsFor(session),
+        error:
+          "The Codex app-server connection was lost while the turn was running. Send the task again to restart it.",
+      };
     }
 
     const timeoutSeconds = clamp(
@@ -733,6 +759,7 @@ export class SessionManager {
     session.activeTurnId = turn.id;
     session.lastTurnId = turn.id;
     session.updatedAt = this.now();
+    this.crashedAt = null;
     this.armTurnTimer(session, turn.id);
     return { session_id: session.threadId, turn_id: turn.id };
   }
@@ -917,6 +944,7 @@ export class SessionManager {
       warnings: [`Attached to existing session ${thread.id}.`],
     };
     this.sessions.set(session.threadId, session);
+    this.crashedAt = null;
     return session;
   }
 

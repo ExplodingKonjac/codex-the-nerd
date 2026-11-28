@@ -16,6 +16,9 @@ export class FakeCodexClient implements CodexClient {
   readonly approvals: any[] = [];
   private notificationHandler: ((notification: any) => void) | null = null;
   private requestHandler: ((request: any) => Promise<unknown>) | null = null;
+  private exitHandler:
+    | ((info: { code: number | null; signal: NodeJS.Signals | null }) => void)
+    | null = null;
   private nextThread = 1;
   private nextTurn = 1;
   private readonly models: FakeModelOptions[];
@@ -57,7 +60,9 @@ export class FakeCodexClient implements CodexClient {
     this.requestHandler = handler;
   }
 
-  onExit(_handler: (info: { code: number | null; signal: NodeJS.Signals | null }) => void): void {}
+  onExit(handler: (info: { code: number | null; signal: NodeJS.Signals | null }) => void): void {
+    this.exitHandler = handler;
+  }
 
   async startThread(params: any): Promise<any> {
     this.calls.push({ method: "thread/start", params });
@@ -279,6 +284,10 @@ export class FakeCodexClient implements CodexClient {
 
   emit(method: string, params: unknown): void {
     this.notificationHandler?.({ method, params });
+  }
+
+  emitExit(code = 1): void {
+    this.exitHandler?.({ code, signal: null });
   }
 
   async emitRequest(request: any): Promise<unknown> {
