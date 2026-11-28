@@ -2,12 +2,7 @@ import { execFile as execFileCallback } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import {
-  createLogger,
-  MODEL_ROUTING,
-  SessionManager,
-  type NerdConfig,
-} from "@codex-the-nerd/core";
+import { createLogger, MODEL_ROUTING, type NerdConfig, SessionManager } from "@codex-the-nerd/core";
 
 const execFile = promisify(execFileCallback);
 

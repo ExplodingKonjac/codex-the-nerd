@@ -23,7 +23,11 @@ export class NerdError extends Error {
   readonly hint?: string;
   readonly details?: unknown;
 
-  constructor(code: NerdErrorCode, message: string, options: { hint?: string; details?: unknown } = {}) {
+  constructor(
+    code: NerdErrorCode,
+    message: string,
+    options: { hint?: string; details?: unknown } = {},
+  ) {
     super(message);
     this.name = "NerdError";
     this.code = code;

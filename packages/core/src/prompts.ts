@@ -109,7 +109,9 @@ export function buildTaskPrompt(options: {
   const criteria = options.acceptanceCriteria?.map((item) => item.trim()).filter(Boolean) ?? [];
   if (criteria.length) {
     lines.push("", "Acceptance criteria (every item must be checkable):");
-    criteria.forEach((item, index) => lines.push(`${index + 1}. ${item}`));
+    criteria.forEach((item, index) => {
+      lines.push(`${index + 1}. ${item}`);
+    });
   } else {
     lines.push(
       "",
@@ -120,7 +122,9 @@ export function buildTaskPrompt(options: {
   const constraints = options.constraints?.map((item) => item.trim()).filter(Boolean) ?? [];
   if (constraints.length) {
     lines.push("", "Constraints:");
-    constraints.forEach((item) => lines.push(`- ${item}`));
+    for (const item of constraints) {
+      lines.push(`- ${item}`);
+    }
   }
 
   lines.push(

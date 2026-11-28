@@ -1,29 +1,26 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { AppServerClient } from "../app-server/client";
+import type { SpawnFn } from "../app-server/connection";
 import type { NerdConfig } from "../config";
 import { NerdError } from "../errors";
 import type { Logger } from "../logger";
-import { routingForModelId, resolveModel } from "../model-routing";
-import {
-  buildDeveloperInstructions,
-  buildTaskPrompt,
-} from "../prompts";
+import { resolveModel, routingForModelId } from "../model-routing";
+import { buildDeveloperInstructions, buildTaskPrompt } from "../prompts";
 import type {
   ApprovalsReviewer,
   AskForApproval,
   JsonValue,
   Model,
+  ReviewStartParams,
   RpcNotification,
   RpcRequest,
-  ReviewStartParams,
   SandboxMode,
   Thread,
   ThreadStatus,
   Turn,
   UserInput,
 } from "../protocol";
-import { AppServerClient } from "../app-server/client";
-import type { SpawnFn } from "../app-server/connection";
 import { findGitRoot, resolveWorkspace } from "../workspace";
 import {
   createTurnState,
@@ -49,13 +46,13 @@ import type {
   ListSessionsResult,
   ManagedSession,
   ReviewOptions,
+  SendTaskOptions,
   SessionSnapshot,
   SessionSummary,
   StartSessionOptions,
-  SendTaskOptions,
+  TranscriptPage,
   TurnSnapshot,
   TurnState,
-  TranscriptPage,
   UsageSummary,
   WaitOptions,
   WaitResult,
@@ -149,11 +146,9 @@ export class SessionManager {
 
   async startSession(options: StartSessionOptions = {}): Promise<SessionSnapshot> {
     if (this.sessions.size >= this.config.maxSessions) {
-      throw new NerdError(
-        "session_limit",
-        `Session limit reached (${this.config.maxSessions}).`,
-        { hint: "Close an existing session with close_session, or raise CODEX_NERD_MAX_SESSIONS." },
-      );
+      throw new NerdError("session_limit", `Session limit reached (${this.config.maxSessions}).`, {
+        hint: "Close an existing session with close_session, or raise CODEX_NERD_MAX_SESSIONS.",
+      });
     }
 
     const roots = await this.workspaceRoots();
@@ -223,7 +218,9 @@ export class SessionManager {
         await this.client.setThreadName({ threadId: thread.id, name: options.title });
         thread.name = options.title;
       } catch (error) {
-        warnings.push(`Could not set session title: ${error instanceof Error ? error.message : String(error)}`);
+        warnings.push(
+          `Could not set session title: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
 
@@ -277,8 +274,10 @@ export class SessionManager {
     developerInstructions: string;
     ephemeral: boolean;
   }): Promise<Awaited<ReturnType<CodexClient["startThread"]>> | NerdError> {
-    const approvalPolicy: AskForApproval = input.approvals === "auto_review" ? "on-request" : "never";
-    const approvalsReviewer: ApprovalsReviewer = input.approvals === "auto_review" ? "auto_review" : "user";
+    const approvalPolicy: AskForApproval =
+      input.approvals === "auto_review" ? "on-request" : "never";
+    const approvalsReviewer: ApprovalsReviewer =
+      input.approvals === "auto_review" ? "auto_review" : "user";
     try {
       return await this.client.startThread({
         cwd: input.workspace,
@@ -291,7 +290,8 @@ export class SessionManager {
         ephemeral: input.ephemeral,
       });
     } catch (error) {
-      const nerdError = error instanceof NerdError ? error : new NerdError("internal", String(error));
+      const nerdError =
+        error instanceof NerdError ? error : new NerdError("internal", String(error));
       return nerdError;
     }
   }
@@ -305,12 +305,14 @@ export class SessionManager {
     return this.snapshot(session);
   }
 
-  async listSessions(options: {
-    workspace?: string;
-    managedOnly?: boolean;
-    includeArchived?: boolean;
-    limit?: number;
-  } = {}): Promise<ListSessionsResult> {
+  async listSessions(
+    options: {
+      workspace?: string;
+      managedOnly?: boolean;
+      includeArchived?: boolean;
+      limit?: number;
+    } = {},
+  ): Promise<ListSessionsResult> {
     const limit = Math.min(100, Math.max(1, options.limit ?? 20));
     const roots = await this.workspaceRoots();
     let cwd: string | undefined;
@@ -399,7 +401,8 @@ export class SessionManager {
           if (turn) turn.lastStep = "Steering the active turn";
           return { session_id: session.threadId, turn_id: session.activeTurnId, state: "steered" };
         } catch (error) {
-          steerError = error instanceof NerdError ? error : new NerdError("internal", String(error));
+          steerError =
+            error instanceof NerdError ? error : new NerdError("internal", String(error));
           await this.refreshThread(session).catch(() => undefined);
           if (session.activeTurnId && steerError.message.toLowerCase().includes("active turn")) {
             throw new NerdError("turn_conflict", steerError.message, {
@@ -420,7 +423,8 @@ export class SessionManager {
           if (turn) turn.lastStep = "Steering the active turn";
           return { session_id: session.threadId, turn_id: session.activeTurnId, state: "steered" };
         } catch (error) {
-          steerError = error instanceof NerdError ? error : new NerdError("internal", String(error));
+          steerError =
+            error instanceof NerdError ? error : new NerdError("internal", String(error));
           await this.refreshThread(session).catch(() => undefined);
           if (session.activeTurnId) {
             throw new NerdError("turn_conflict", steerError.message, {
@@ -435,11 +439,16 @@ export class SessionManager {
     const response = await this.client.startTurn({
       threadId: session.threadId,
       input,
-      ...(options.outputSchema !== undefined ? { outputSchema: options.outputSchema as JsonValue } : {}),
+      ...(options.outputSchema !== undefined
+        ? { outputSchema: options.outputSchema as JsonValue }
+        : {}),
       ...(model ? { model: model.id } : {}),
       ...(options.reasoningEffort ? { effort: options.reasoningEffort as never } : {}),
     });
-    const turn = turnStateFromTurn(response.turn, createTurnState(response.turn.id, options.outputSchema));
+    const turn = turnStateFromTurn(
+      response.turn,
+      createTurnState(response.turn.id, options.outputSchema),
+    );
     session.turns.set(turn.id, turn);
     session.activeTurnId = turn.id;
     session.lastTurnId = turn.id;
@@ -483,19 +492,20 @@ export class SessionManager {
     if (resolution === "abort") {
       turn = session.turns.get(turnId) ?? turn;
       return {
-        ...this.buildTurnSnapshot(session, turn),
+        ...this.buildTurnSnapshot(turn, session.workspace),
         session_id: session.threadId,
         state: "cancelled",
         next: "call_wait_again",
         usage: session.usage,
         warnings: this.warningsFor(session),
-        error: "Wait cancelled by the caller; the Codex turn is still running. Call interrupt_turn to stop it.",
+        error:
+          "Wait cancelled by the caller; the Codex turn is still running. Call interrupt_turn to stop it.",
       };
     }
 
     if (resolution === "cancelled") {
       return {
-        ...this.buildTurnSnapshot(session, turn),
+        ...this.buildTurnSnapshot(turn, session.workspace),
         session_id: session.threadId,
         state: "cancelled",
         next: "done",
@@ -508,7 +518,7 @@ export class SessionManager {
     const current = session.turns.get(turnId) ?? turn;
     if (resolution === "timeout" || current.status === "inProgress") {
       return {
-        ...this.buildTurnSnapshot(session, current),
+        ...this.buildTurnSnapshot(current, session.workspace),
         session_id: session.threadId,
         state: "running",
         next: "call_wait_again",
@@ -521,7 +531,10 @@ export class SessionManager {
     return this.buildWaitResult(session, current);
   }
 
-  async interrupt(threadId: string, reason?: string): Promise<{ session_id: string; turn_id: string }> {
+  async interrupt(
+    threadId: string,
+    reason?: string,
+  ): Promise<{ session_id: string; turn_id: string }> {
     const session = await this.ensureSession(threadId);
     const turnId = session.activeTurnId;
     if (!turnId) {
@@ -615,7 +628,7 @@ export class SessionManager {
     let truncated = false;
 
     const collectTurn = (turn: TurnState) => {
-      for (const change of extractFileChanges(null, turn.items)) {
+      for (const change of extractFileChanges(null, turn.items, session.workspace)) {
         const diff = change.diff_preview ?? "";
         const existing = files.get(change.path);
         if (existing) {
@@ -628,7 +641,9 @@ export class SessionManager {
     };
 
     if (options.turnId) {
-      const turn = session.turns.get(options.turnId) ?? (await this.loadTurnFromHistory(session, options.turnId));
+      const turn =
+        session.turns.get(options.turnId) ??
+        (await this.loadTurnFromHistory(session, options.turnId));
       await this.ensureHydrated(session, turn);
       collectTurn(turn);
     } else if (scope === "turn" && session.lastTurnId) {
@@ -640,12 +655,14 @@ export class SessionManager {
     } else {
       let cursor: string | null | undefined;
       for (let page = 0; page < 3; page += 1) {
-        const response: Awaited<ReturnType<CodexClient["listItems"]>> = await this.client.listItems({
-          threadId: session.threadId,
-          limit: 200,
-          ...(cursor ? { cursor } : {}),
-          sortDirection: "desc",
-        });
+        const response: Awaited<ReturnType<CodexClient["listItems"]>> = await this.client.listItems(
+          {
+            threadId: session.threadId,
+            limit: 200,
+            ...(cursor ? { cursor } : {}),
+            sortDirection: "desc",
+          },
+        );
         for (const entry of response.data) {
           if (entry.item.type !== "fileChange") continue;
           for (const change of entry.item.changes) {
@@ -655,7 +672,11 @@ export class SessionManager {
               existing.kind = patchKindLabel(change.kind);
               existing.diff = diff || existing.diff;
             } else {
-              files.set(change.path, { path: change.path, kind: patchKindLabel(change.kind), diff });
+              files.set(change.path, {
+                path: change.path,
+                kind: patchKindLabel(change.kind),
+                diff,
+              });
             }
           }
         }
@@ -737,7 +758,8 @@ export class SessionManager {
     try {
       if (mode === "archive") await this.client.archiveThread({ threadId: session.threadId });
       else if (mode === "delete") await this.client.deleteThread({ threadId: session.threadId });
-      else await this.client.unsubscribeThread({ threadId: session.threadId }).catch(() => undefined);
+      else
+        await this.client.unsubscribeThread({ threadId: session.threadId }).catch(() => undefined);
     } finally {
       this.sessions.delete(session.threadId);
       this.waiters.delete(session.threadId);
@@ -770,7 +792,9 @@ export class SessionManager {
           description: model.description,
           is_default: model.isDefault,
           hidden: model.hidden,
-          reasoning_efforts: model.supportedReasoningEfforts.map((effort) => effort.reasoningEffort),
+          reasoning_efforts: model.supportedReasoningEfforts.map(
+            (effort) => effort.reasoningEffort,
+          ),
           service_tiers: (model.serviceTiers ?? []).map((tier) => ({
             id: tier.id,
             name: tier.name,
@@ -794,7 +818,11 @@ export class SessionManager {
     };
   }
 
-  async doctorWorkspace(): Promise<{ workspace: string | null; gitRoot: string | null; warnings: string[] }> {
+  async doctorWorkspace(): Promise<{
+    workspace: string | null;
+    gitRoot: string | null;
+    warnings: string[];
+  }> {
     try {
       const resolved = await resolveWorkspace({
         roots: await this.workspaceRoots(),
@@ -891,7 +919,10 @@ export class SessionManager {
     return session;
   }
 
-  private async buildInput(session: ManagedSession, options: SendTaskOptions): Promise<UserInput[]> {
+  private async buildInput(
+    session: ManagedSession,
+    options: SendTaskOptions,
+  ): Promise<UserInput[]> {
     const text = buildTaskPrompt({
       task: options.task,
       ...(options.acceptanceCriteria ? { acceptanceCriteria: options.acceptanceCriteria } : {}),
@@ -910,7 +941,10 @@ export class SessionManager {
     const root = await fs.realpath(workspace);
     const lexical = path.resolve(workspace, candidate);
     if (!(lexical === root || lexical.startsWith(`${root}${path.sep}`))) {
-      throw new NerdError("workspace_not_allowed", `Attachment is outside the session workspace: ${candidate}`);
+      throw new NerdError(
+        "workspace_not_allowed",
+        `Attachment is outside the session workspace: ${candidate}`,
+      );
     }
     let real: string;
     try {
@@ -919,7 +953,10 @@ export class SessionManager {
       throw new NerdError("invalid_input", `Attachment does not exist: ${candidate}`);
     }
     if (!(real === root || real.startsWith(`${root}${path.sep}`))) {
-      throw new NerdError("workspace_not_allowed", `Attachment resolves outside the session workspace: ${candidate}`);
+      throw new NerdError(
+        "workspace_not_allowed",
+        `Attachment resolves outside the session workspace: ${candidate}`,
+      );
     }
     const stat = await fs.stat(real);
     if (!stat.isFile()) {
@@ -960,7 +997,7 @@ export class SessionManager {
       const progressTimer = setInterval(() => {
         if (options.onProgress) {
           const turn = session.turns.get(turnId);
-          options.onProgress(this.progressMessage(session, turn));
+          options.onProgress(this.progressMessage(turn));
         }
       }, 5_000);
       progressTimer.unref?.();
@@ -977,7 +1014,7 @@ export class SessionManager {
     });
   }
 
-  private progressMessage(session: ManagedSession, turn: TurnState | undefined): string {
+  private progressMessage(turn: TurnState | undefined): string {
     const step = turn?.lastStep ?? "Codex is working";
     const elapsed = turn?.startedAt ? Math.round((this.now() - turn.startedAt) / 1000) : 0;
     return `${step} (${elapsed}s)`;
@@ -1034,9 +1071,9 @@ export class SessionManager {
     }
   }
 
-  private buildTurnSnapshot(session: ManagedSession, turn: TurnState): TurnSnapshot {
+  private buildTurnSnapshot(turn: TurnState, workspace: string): TurnSnapshot {
     const report = turn.report ?? extractReport(null, turn.items);
-    const changes = extractFileChanges(null, turn.items);
+    const changes = extractFileChanges(null, turn.items, workspace);
     let structured: unknown;
     let structuredError: string | undefined;
     if (turn.outputSchema !== undefined && report) {
@@ -1060,7 +1097,7 @@ export class SessionManager {
   }
 
   private buildWaitResult(session: ManagedSession, turn: TurnState): WaitResult {
-    const snapshot = this.buildTurnSnapshot(session, turn);
+    const snapshot = this.buildTurnSnapshot(turn, session.workspace);
     return {
       ...snapshot,
       session_id: session.threadId,
@@ -1095,7 +1132,7 @@ export class SessionManager {
       usage: session.usage,
       pending_approval: session.pendingApproval,
       warnings: this.warningsFor(session),
-      last_turn: lastTurn ? this.buildTurnSnapshot(session, lastTurn) : null,
+      last_turn: lastTurn ? this.buildTurnSnapshot(lastTurn, session.workspace) : null,
     };
   }
 
@@ -1264,20 +1301,29 @@ export class SessionManager {
         throw new NerdError(
           "approval_blocked",
           "Codex requested additional permissions; the nerd has no interactive approval bridge.",
-          { hint: "Start a new session with an explicit sandbox/approval policy, or grant the permission in Codex." },
+          {
+            hint: "Start a new session with an explicit sandbox/approval policy, or grant the permission in Codex.",
+          },
         );
       case "item/tool/requestUserInput":
       case "mcpServer/elicitation/request":
-        throw new NerdError("approval_blocked", "Codex requested interactive input, which is unavailable.", {
-          hint: "Re-phrase the assignment so it does not need clarification, or run it interactively in Codex.",
-        });
+        throw new NerdError(
+          "approval_blocked",
+          "Codex requested interactive input, which is unavailable.",
+          {
+            hint: "Re-phrase the assignment so it does not need clarification, or run it interactively in Codex.",
+          },
+        );
       default:
         throw new NerdError("unsupported", `Unsupported Codex server request: ${request.method}`);
     }
   }
 
   private async refreshThread(session: ManagedSession): Promise<void> {
-    const response = await this.client.readThread({ threadId: session.threadId, includeTurns: false });
+    const response = await this.client.readThread({
+      threadId: session.threadId,
+      includeTurns: false,
+    });
     session.status = mapThreadStatus(response.thread.status);
     session.title = response.thread.name ?? session.title;
     session.updatedAt = response.thread.updatedAt * 1000;
@@ -1296,7 +1342,9 @@ export class SessionManager {
         session.warnings.push(
           `Turn exceeded CODEX_NERD_MAX_TURN_MINUTES=${this.config.maxTurnMinutes}; interrupting.`,
         );
-        void this.client.interruptTurn({ threadId: session.threadId, turnId }).catch(() => undefined);
+        void this.client
+          .interruptTurn({ threadId: session.threadId, turnId })
+          .catch(() => undefined);
       }
     }, this.config.maxTurnMinutes * 60_000);
     timer.unref?.();

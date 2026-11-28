@@ -17,8 +17,15 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
-  "keywords": ["opencode", "codex", "mcp", "subagent"],
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "opencode",
+    "codex",
+    "mcp",
+    "subagent"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",

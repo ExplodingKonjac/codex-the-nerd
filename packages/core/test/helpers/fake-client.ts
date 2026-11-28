@@ -16,8 +16,6 @@ export class FakeCodexClient implements CodexClient {
   readonly approvals: any[] = [];
   private notificationHandler: ((notification: any) => void) | null = null;
   private requestHandler: ((request: any) => Promise<unknown>) | null = null;
-  private exitHandler: ((info: { code: number | null; signal: NodeJS.Signals | null }) => void) | null =
-    null;
   private nextThread = 1;
   private nextTurn = 1;
   private readonly models: FakeModelOptions[];
@@ -27,26 +25,24 @@ export class FakeCodexClient implements CodexClient {
   steerError: Error | null = null;
 
   constructor(options: { models?: FakeModelOptions[] } = {}) {
-    this.models =
-      options.models ??
-      [
-        {
-          id: "gpt-6.2-astra",
-          displayName: "GPT-6.2-Astra",
-          description: "Our most capable model for complex coding and professional work.",
-        },
-        {
-          id: "gpt-6.2-sol",
-          displayName: "GPT-6.2-Sol",
-          description: "Fast, go-to model for coding and everyday work.",
-          isDefault: true,
-        },
-        {
-          id: "gpt-6.1-terra",
-          displayName: "GPT-6.1 Terra",
-          description: "Efficient model that excels at visual understanding and computer use.",
-        },
-      ];
+    this.models = options.models ?? [
+      {
+        id: "gpt-6.2-astra",
+        displayName: "GPT-6.2-Astra",
+        description: "Our most capable model for complex coding and professional work.",
+      },
+      {
+        id: "gpt-6.2-sol",
+        displayName: "GPT-6.2-Sol",
+        description: "Fast, go-to model for coding and everyday work.",
+        isDefault: true,
+      },
+      {
+        id: "gpt-6.1-terra",
+        displayName: "GPT-6.1 Terra",
+        description: "Efficient model that excels at visual understanding and computer use.",
+      },
+    ];
   }
 
   async ensureStarted(): Promise<unknown> {
@@ -61,9 +57,7 @@ export class FakeCodexClient implements CodexClient {
     this.requestHandler = handler;
   }
 
-  onExit(handler: (info: { code: number | null; signal: NodeJS.Signals | null }) => void): void {
-    this.exitHandler = handler;
-  }
+  onExit(_handler: (info: { code: number | null; signal: NodeJS.Signals | null }) => void): void {}
 
   async startThread(params: any): Promise<any> {
     this.calls.push({ method: "thread/start", params });
@@ -203,9 +197,7 @@ export class FakeCodexClient implements CodexClient {
   async listItems(params: any): Promise<any> {
     this.calls.push({ method: "thread/items/list", params });
     const turns = this.turns.get(params.threadId) ?? [];
-    const selected = params.turnId
-      ? turns.filter((turn: any) => turn.id === params.turnId)
-      : turns;
+    const selected = params.turnId ? turns.filter((turn: any) => turn.id === params.turnId) : turns;
     const data = selected.flatMap((turn: any) =>
       (this.turnItems.get(turn.id) ?? []).map((item: any) => ({
         turnId: turn.id,
@@ -290,7 +282,9 @@ export class FakeCodexClient implements CodexClient {
   }
 
   async emitRequest(request: any): Promise<unknown> {
-    return this.requestHandler ? this.requestHandler(request) : Promise.reject(new Error("no handler"));
+    return this.requestHandler
+      ? this.requestHandler(request)
+      : Promise.reject(new Error("no handler"));
   }
 
   makeTurn(threadId: string): any {

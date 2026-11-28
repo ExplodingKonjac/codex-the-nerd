@@ -20,7 +20,10 @@ export interface ResolvedWorkspace {
 }
 
 function isInside(parent: string, candidate: string): boolean {
-  return candidate === parent || candidate.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
+  return (
+    candidate === parent ||
+    candidate.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
+  );
 }
 
 function hasGitSegment(candidate: string): boolean {
@@ -88,7 +91,10 @@ export async function resolveWorkspace(
   const resolved = await fs.realpath(candidate);
   const home = await realpathIfExists(os.homedir());
   if (resolved === path.parse(resolved).root) {
-    throw new NerdError("workspace_not_allowed", "Refusing to use the filesystem root as a workspace.");
+    throw new NerdError(
+      "workspace_not_allowed",
+      "Refusing to use the filesystem root as a workspace.",
+    );
   }
   if (resolved === home) {
     throw new NerdError(
@@ -98,7 +104,10 @@ export async function resolveWorkspace(
     );
   }
   if (path.basename(resolved) === ".git" || hasGitSegment(resolved)) {
-    throw new NerdError("workspace_not_allowed", "Refusing to use a git metadata path as a workspace.");
+    throw new NerdError(
+      "workspace_not_allowed",
+      "Refusing to use a git metadata path as a workspace.",
+    );
   }
   if (resolved !== path.resolve(candidate)) {
     warnings.push(`Workspace symlink resolved to ${resolved}.`);

@@ -24,8 +24,7 @@ function fakeSpawn() {
   let buffer = "";
   child.stdin.on("data", (chunk) => {
     buffer += chunk.toString();
-    let index: number;
-    while ((index = buffer.indexOf("\n")) >= 0) {
+    for (let index = buffer.indexOf("\n"); index >= 0; index = buffer.indexOf("\n")) {
       const line = buffer.slice(0, index).trim();
       buffer = buffer.slice(index + 1);
       if (!line) continue;

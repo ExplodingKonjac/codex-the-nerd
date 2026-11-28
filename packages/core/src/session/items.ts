@@ -1,5 +1,13 @@
+import path from "node:path";
 import type { ThreadItem, Turn, TurnStatus } from "../protocol";
-import type { CommandEvidence, FileChangeEvidence, TranscriptEntry, TurnState, UsageSummary, WaitState } from "./types";
+import type {
+  CommandEvidence,
+  FileChangeEvidence,
+  TranscriptEntry,
+  TurnState,
+  UsageSummary,
+  WaitState,
+} from "./types";
 
 export const LIMITS = {
   report: 12_000,
@@ -36,7 +44,6 @@ export function mapTurnStatus(status: TurnStatus | "inProgress"): WaitState {
       return "failed";
     case "interrupted":
       return "interrupted";
-    case "inProgress":
     default:
       return "running";
   }
@@ -52,8 +59,22 @@ export function patchKindLabel(kind: unknown): string {
 
 export function usageSummaryFrom(
   usage: {
-    total: { totalTokens: number; inputTokens: number; cachedInputTokens: number; cacheWriteInputTokens: number; outputTokens: number; reasoningOutputTokens: number };
-    last: { totalTokens: number; inputTokens: number; cachedInputTokens: number; cacheWriteInputTokens: number; outputTokens: number; reasoningOutputTokens: number };
+    total: {
+      totalTokens: number;
+      inputTokens: number;
+      cachedInputTokens: number;
+      cacheWriteInputTokens: number;
+      outputTokens: number;
+      reasoningOutputTokens: number;
+    };
+    last: {
+      totalTokens: number;
+      inputTokens: number;
+      cachedInputTokens: number;
+      cacheWriteInputTokens: number;
+      outputTokens: number;
+      reasoningOutputTokens: number;
+    };
     modelContextWindow: number | null;
   } | null,
 ): UsageSummary | null {
@@ -73,7 +94,10 @@ export function usageSummaryFrom(
   };
 }
 
-export function itemTimestamp(item: ThreadItem, key: "startedAtMs" | "completedAtMs"): number | null {
+export function itemTimestamp(
+  item: ThreadItem,
+  key: "startedAtMs" | "completedAtMs",
+): number | null {
   const value = (item as Record<string, unknown>)[key];
   return typeof value === "number" ? value : null;
 }
@@ -91,7 +115,10 @@ export function extractReport(turn: Turn | null, fallbackItems?: ThreadItem[]): 
   return null;
 }
 
-export function extractEvidence(turn: Turn | null, fallbackItems?: ThreadItem[]): CommandEvidence[] {
+export function extractEvidence(
+  turn: Turn | null,
+  fallbackItems?: ThreadItem[],
+): CommandEvidence[] {
   const items = turn?.items?.length ? turn.items : (fallbackItems ?? []);
   const evidence: CommandEvidence[] = [];
   for (const item of items) {
@@ -110,14 +137,27 @@ export function extractEvidence(turn: Turn | null, fallbackItems?: ThreadItem[])
   return evidence;
 }
 
-export function extractFileChanges(turn: Turn | null, fallbackItems?: ThreadItem[]): FileChangeEvidence[] {
+export function workspaceRelativePath(candidate: string, workspace?: string | null): string {
+  if (!workspace || !path.isAbsolute(candidate)) return candidate;
+  const root = path.resolve(workspace);
+  const absolute = path.resolve(candidate);
+  if (absolute === root) return ".";
+  if (absolute.startsWith(`${root}${path.sep}`)) return path.relative(root, absolute);
+  return candidate;
+}
+
+export function extractFileChanges(
+  turn: Turn | null,
+  fallbackItems?: ThreadItem[],
+  workspace?: string | null,
+): FileChangeEvidence[] {
   const items = turn?.items?.length ? turn.items : (fallbackItems ?? []);
   const changes: FileChangeEvidence[] = [];
   for (const item of items) {
     if (item.type !== "fileChange") continue;
     for (const change of item.changes) {
       changes.push({
-        path: change.path,
+        path: workspaceRelativePath(change.path, workspace),
         kind: patchKindLabel(change.kind),
         ...(change.diff ? { diff_preview: shorten(change.diff, LIMITS.diff) } : {}),
       });
@@ -194,7 +234,12 @@ export function normalizeItem(
       return { ...base, type: "user_message", role: "user", text: shorten(text, LIMITS.itemText) };
     }
     case "agentMessage":
-      return { ...base, type: "agent_message", role: "assistant", text: shorten(item.text, LIMITS.itemText) };
+      return {
+        ...base,
+        type: "agent_message",
+        role: "assistant",
+        text: shorten(item.text, LIMITS.itemText),
+      };
     case "commandExecution":
       return {
         ...base,
@@ -213,10 +258,10 @@ export function normalizeItem(
         ...base,
         type: "file_change",
         status: item.status,
-        ...(first
-          ? { path: first.path, diff: shorten(first.diff, LIMITS.diff) }
-          : {}),
-        summary: item.changes.map((change) => `${patchKindLabel(change.kind)}:${change.path}`).join(", "),
+        ...(first ? { path: first.path, diff: shorten(first.diff, LIMITS.diff) } : {}),
+        summary: item.changes
+          .map((change) => `${patchKindLabel(change.kind)}:${change.path}`)
+          .join(", "),
       };
     }
     case "mcpToolCall":
@@ -242,7 +287,10 @@ export function normalizeItem(
         ...base,
         type: "tool_output",
         tool: item.name,
-        text: shorten(typeof item.output === "string" ? item.output : JSON.stringify(item.output), LIMITS.itemOutput),
+        text: shorten(
+          typeof item.output === "string" ? item.output : JSON.stringify(item.output),
+          LIMITS.itemOutput,
+        ),
       };
     case "webSearch":
       return { ...base, type: "web_search", summary: item.query };

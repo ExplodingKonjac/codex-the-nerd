@@ -55,10 +55,7 @@ export function renderSession(snapshot: SessionSnapshot): string {
   return lines.join("\n");
 }
 
-export function renderSessionList(
-  sessions: SessionSummary[],
-  nextCursor: string | null,
-): string {
+export function renderSessionList(sessions: SessionSummary[], nextCursor: string | null): string {
   if (!sessions.length) return "No sessions found in this workspace.";
   const lines = sessions.map((session) => {
     const title = session.title ?? session.preview ?? "(untitled)";
@@ -74,7 +71,13 @@ export function renderWait(result: WaitResult): string {
     lines.push("", result.report);
   }
   if (result.structured !== undefined) {
-    lines.push("", "Structured result:", "```json", JSON.stringify(result.structured, null, 2), "```");
+    lines.push(
+      "",
+      "Structured result:",
+      "```json",
+      JSON.stringify(result.structured, null, 2),
+      "```",
+    );
   }
   if (result.structured_error) {
     lines.push("", `Structured result could not be parsed: ${result.structured_error}`);
@@ -100,7 +103,10 @@ export function renderWait(result: WaitResult): string {
     lines.push("", "Warnings:", ...result.warnings.map((warning) => `- ${warning}`));
   }
   if (result.next === "call_wait_again") {
-    lines.push("", "Still running. Call wait_for_turn again (or inspect progress with get_session).");
+    lines.push(
+      "",
+      "Still running. Call wait_for_turn again (or inspect progress with get_session).",
+    );
   }
   return lines.join("\n");
 }
@@ -113,8 +119,8 @@ export function renderTranscript(page: TranscriptPage): string {
       item.text ??
       item.summary ??
       (item.command ? `$ ${item.command}` : undefined) ??
-      (item.path ? `${item.path}` : "")
-      "";
+      (item.path ? `${item.path}` : "");
+    ("");
     return `${prefix} ${body.replace(/\n/g, "\n  ").slice(0, 1_500)}`;
   });
   if (page.next_cursor) lines.push("", `Next cursor: ${page.next_cursor}`);
@@ -149,7 +155,9 @@ export function renderModels(result: {
 }): string {
   const lines = [`Default model: ${result.default_model}`];
   if (result.routing_stale) {
-    lines.push("WARNING: the curated routing table references a model id that Codex no longer lists.");
+    lines.push(
+      "WARNING: the curated routing table references a model id that Codex no longer lists.",
+    );
   }
   lines.push("", "Curated routing:");
   for (const model of result.models.filter((entry) => entry.routing)) {

@@ -86,7 +86,11 @@ export class JsonRpcConnection {
 
     child.on("error", (error) => {
       this.options.logger.error("failed to spawn codex app-server", { error: error.message });
-      this.failAll(new NerdError("codex_not_installed", `Could not start Codex: ${error.message}`, { hint: "Install Codex and ensure `codex` is on PATH, or set CODEX_NERD_CODEX_BIN." }));
+      this.failAll(
+        new NerdError("codex_not_installed", `Could not start Codex: ${error.message}`, {
+          hint: "Install Codex and ensure `codex` is on PATH, or set CODEX_NERD_CODEX_BIN.",
+        }),
+      );
     });
 
     child.on("exit", (code, signal) => {
@@ -98,9 +102,13 @@ export class JsonRpcConnection {
       stderrLines.close();
       if (!wasClosed) {
         this.failAll(
-          new NerdError("codex_crashed", `Codex app-server exited unexpectedly (code ${code ?? "null"}, signal ${signal ?? "null"}).`, {
-            hint: "Run `codex-the-nerd doctor` and check the Codex CLI version and authentication.",
-          }),
+          new NerdError(
+            "codex_crashed",
+            `Codex app-server exited unexpectedly (code ${code ?? "null"}, signal ${signal ?? "null"}).`,
+            {
+              hint: "Run `codex-the-nerd doctor` and check the Codex CLI version and authentication.",
+            },
+          ),
         );
       }
       this.exitHandler?.({ code, signal });
@@ -136,14 +144,20 @@ export class JsonRpcConnection {
       const timer =
         timeoutMs === 0
           ? undefined
-          : setTimeout(() => {
-              this.pending.delete(id);
-              reject(
-                new NerdError("timeout", `Codex request timed out: ${method}`, {
-                  details: { method, timeoutMs: timeoutMs ?? this.options.defaultTimeoutMs ?? 30_000 },
-                }),
-              );
-            }, timeoutMs ?? this.options.defaultTimeoutMs ?? 30_000);
+          : setTimeout(
+              () => {
+                this.pending.delete(id);
+                reject(
+                  new NerdError("timeout", `Codex request timed out: ${method}`, {
+                    details: {
+                      method,
+                      timeoutMs: timeoutMs ?? this.options.defaultTimeoutMs ?? 30_000,
+                    },
+                  }),
+                );
+              },
+              timeoutMs ?? this.options.defaultTimeoutMs ?? 30_000,
+            );
       if (timer) timer.unref?.();
       this.pending.set(id, {
         resolve: (value) => resolve(value as TResult),
@@ -203,7 +217,11 @@ export class JsonRpcConnection {
 
     if (typeof message.id === "string" || typeof message.id === "number") {
       if (typeof message.method === "string") {
-        this.handleServerRequest({ id: message.id, method: message.method, params: message.params });
+        this.handleServerRequest({
+          id: message.id,
+          method: message.method,
+          params: message.params,
+        });
         return;
       }
       this.handleResponse(message);
@@ -224,11 +242,16 @@ export class JsonRpcConnection {
 
     if (message.error) {
       const error = message.error as RpcErrorBody;
-      const detail = error.data === undefined ? "" : ` ${JSON.stringify(error.data).slice(0, 2000)}`;
+      const detail =
+        error.data === undefined ? "" : ` ${JSON.stringify(error.data).slice(0, 2000)}`;
       pending.reject(
-        new NerdError("codex_rpc_error", `Codex ${pending.method} failed: ${error.message}${detail}`, {
-          details: error,
-        }),
+        new NerdError(
+          "codex_rpc_error",
+          `Codex ${pending.method} failed: ${error.message}${detail}`,
+          {
+            details: error,
+          },
+        ),
       );
       return;
     }

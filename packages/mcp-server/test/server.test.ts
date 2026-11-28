@@ -1,8 +1,8 @@
 import path from "node:path";
+import { loadConfig, NerdError, silentLogger } from "@codex-the-nerd/core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, NerdError, silentLogger } from "@codex-the-nerd/core";
 import { createNerdServer } from "../src/server";
 
 const config = loadConfig(

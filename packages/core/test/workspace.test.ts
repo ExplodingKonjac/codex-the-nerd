@@ -36,7 +36,12 @@ describe("resolveWorkspace", () => {
     const root = await makeTemp();
     const outside = await makeTemp();
     await expect(
-      resolveWorkspace({ requested: outside, roots: [root], allowedRoots: [root], requireGit: false }),
+      resolveWorkspace({
+        requested: outside,
+        roots: [root],
+        allowedRoots: [root],
+        requireGit: false,
+      }),
     ).rejects.toThrow(/outside the allowed roots/);
   });
 

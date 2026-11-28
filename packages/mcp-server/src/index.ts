@@ -1,5 +1,5 @@
+import { createLogger, type Logger, loadConfig } from "@codex-the-nerd/core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { loadConfig, createLogger, type Logger } from "@codex-the-nerd/core";
 import { formatDoctorReport, runDoctor } from "./doctor";
 import { createNerdServer } from "./server";
 import { VERSION } from "./version";

@@ -1,13 +1,13 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { fileURLToPath } from "node:url";
 import {
   createLogger,
+  type Logger,
   loadConfig,
+  type NerdConfig,
   SERVER_INSTRUCTIONS,
   SessionManager,
-  type Logger,
-  type NerdConfig,
 } from "@codex-the-nerd/core";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerPrompts } from "./prompts";
 import { registerTools } from "./tools";
 import { VERSION } from "./version";
@@ -40,7 +40,8 @@ function rootsFromUris(uris: Array<{ uri: string }>): string[] {
 
 export function createNerdServer(options: CreateNerdServerOptions = {}): NerdServer {
   const config = options.config ?? loadConfig();
-  const logger = options.logger ?? createLogger({ level: config.logLevel, format: config.logFormat });
+  const logger =
+    options.logger ?? createLogger({ level: config.logLevel, format: config.logFormat });
   const version = options.version ?? VERSION;
 
   const server = new McpServer(

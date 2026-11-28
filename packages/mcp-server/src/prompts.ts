@@ -1,9 +1,12 @@
+import { buildTaskPrompt, modelRoutingTable } from "@codex-the-nerd/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { buildTaskPrompt, modelRoutingTable } from "@codex-the-nerd/core";
 
 const PROMPT_ARGS = {
-  workspace: z.string().optional().describe("Project directory; defaults to the MCP workspace root."),
+  workspace: z
+    .string()
+    .optional()
+    .describe("Project directory; defaults to the MCP workspace root."),
   task: z.string().describe("The precise assignment."),
   acceptance_criteria: z
     .string()
@@ -183,5 +186,4 @@ export function registerPrompts(server: McpServer): void {
       ],
     }),
   );
-
 }

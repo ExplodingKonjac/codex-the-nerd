@@ -13,7 +13,7 @@
       "!plugins/**/mcp.json",
       "!plugins/**/mcp_config.json",
       "!plugins/**/.mcp.json",
-      "!plugins/**/.claude-plugin/**"
+      "!plugins/**/.claude-plugin"
     ]
   },
   "formatter": {

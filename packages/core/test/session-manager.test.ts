@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig, type NerdConfig } from "../src/config";
-import { SessionManager, type CodexClient } from "../src/session/manager";
 import { silentLogger } from "../src/logger";
+import { type CodexClient, SessionManager } from "../src/session/manager";
 import { FakeCodexClient } from "./helpers/fake-client";
 
 const tempDirs: string[] = [];
@@ -242,7 +242,9 @@ describe("SessionManager", () => {
     await manager.sendTask(session.session_id, { task: "look", images: ["inside.png"] });
     const startTurn = fake.calls.find((call) => call.method === "turn/start");
     const input = (startTurn?.params as { input: Array<{ type: string; path?: string }> }).input;
-    expect(input.some((entry) => entry.type === "localImage" && entry.path?.endsWith("inside.png"))).toBe(true);
+    expect(
+      input.some((entry) => entry.type === "localImage" && entry.path?.endsWith("inside.png")),
+    ).toBe(true);
     await manager.shutdown();
   });
 
@@ -267,7 +269,9 @@ describe("SessionManager", () => {
     const listed = await manager.listSessions({ workspace, managedOnly: true });
     expect(listed.sessions.map((entry) => entry.session_id)).toContain(session.session_id);
 
-    const forked = await manager.forkSession(session.session_id, { instructions: "try another way" });
+    const forked = await manager.forkSession(session.session_id, {
+      instructions: "try another way",
+    });
     expect(forked.session_id).not.toBe(session.session_id);
 
     const transcript = await manager.transcript(session.session_id, { limit: 10 });

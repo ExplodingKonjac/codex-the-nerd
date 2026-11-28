@@ -1,15 +1,15 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
 import {
   asNerdError,
-  NerdError,
+  type Logger,
   modelRoutingFieldDescription,
   modelRoutingTable,
-  PRESETS,
   type NerdConfig,
+  NerdError,
+  PRESETS,
   type SessionManager,
-  type Logger,
 } from "@codex-the-nerd/core";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
 import {
   renderChanges,
   renderError,
@@ -22,21 +22,12 @@ import {
 
 const MODEL_ROUTING_BLOCK = modelRoutingTable();
 
-const PRESET_ENUM = z.enum([
-  "implement",
-  "review",
-  "debug",
-  "test",
-  "verify",
-  "algorithm",
-]);
+const PRESET_ENUM = z.enum(["implement", "review", "debug", "test", "verify", "algorithm"]);
 
 const MODEL_FIELD = z
   .string()
   .optional()
-  .describe(
-    `Model id or alias (astra | sol | terra). ${modelRoutingFieldDescription()}`,
-  );
+  .describe(`Model id or alias (astra | sol | terra). ${modelRoutingFieldDescription()}`);
 
 const EFFORT_FIELD = z
   .enum(["low", "medium", "high", "xhigh", "max", "ultra"])
@@ -142,10 +133,7 @@ Use Sol for general implementation/review/debugging, Terra for mechanical work, 
           .max(20_000)
           .optional()
           .describe("Extra session-level instructions applied within the nerd contract."),
-        ephemeral: z
-          .boolean()
-          .default(false)
-          .describe("Do not persist the Codex thread to disk."),
+        ephemeral: z.boolean().default(false).describe("Do not persist the Codex thread to disk."),
       },
       annotations: {
         readOnlyHint: false,
@@ -196,7 +184,9 @@ ${MODEL_ROUTING_BLOCK}`,
           .array(z.string().min(1).max(2_000))
           .max(30)
           .optional()
-          .describe("Hard constraints: files to avoid, APIs, performance, style, do-not-touch rules."),
+          .describe(
+            "Hard constraints: files to avoid, APIs, performance, style, do-not-touch rules.",
+          ),
         preset: PRESET_ENUM.optional().describe("Emphasis preset for this assignment."),
         output_schema: z
           .unknown()
@@ -255,18 +245,25 @@ ${MODEL_ROUTING_BLOCK}`,
 The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSeconds}s).`,
       inputSchema: {
         session_id: z.string().min(1),
-        turn_id: z.string().optional().describe("Turn to wait for; defaults to the latest/active turn."),
+        turn_id: z
+          .string()
+          .optional()
+          .describe("Turn to wait for; defaults to the latest/active turn."),
         timeout_seconds: z
           .number()
           .int()
           .min(0)
           .max(config.waitMaxSeconds)
           .optional()
-          .describe(`Seconds to block. Default ${config.waitDefaultSeconds}; max ${config.waitMaxSeconds}.`),
+          .describe(
+            `Seconds to block. Default ${config.waitDefaultSeconds}; max ${config.waitMaxSeconds}.`,
+          ),
         detail: z
           .enum(["report", "summary", "full"])
           .default("report")
-          .describe("report returns the final message + evidence; summary trims evidence; full keeps everything available."),
+          .describe(
+            "report returns the final message + evidence; summary trims evidence; full keeps everything available.",
+          ),
       },
       annotations: {
         readOnlyHint: true,
@@ -387,9 +384,16 @@ The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSec
         "Create a new session from an existing thread (optionally through a specific turn). Use it to try parallel alternatives without polluting the original conversation. The fork inherits workspace and settings.",
       inputSchema: {
         session_id: z.string().min(1),
-        last_turn_id: z.string().optional().describe("Fork through this completed turn, inclusive."),
+        last_turn_id: z
+          .string()
+          .optional()
+          .describe("Fork through this completed turn, inclusive."),
         model: MODEL_FIELD,
-        instructions: z.string().max(20_000).optional().describe("Extra developer instructions for the fork."),
+        instructions: z
+          .string()
+          .max(20_000)
+          .optional()
+          .describe("Extra developer instructions for the fork."),
       },
       annotations: {
         readOnlyHint: false,
@@ -509,15 +513,18 @@ The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSec
           | { type: "custom"; instructions: string };
         switch (args.target) {
           case "baseBranch":
-            if (!args.branch) throw new NerdError("invalid_input", "branch is required for target=baseBranch");
+            if (!args.branch)
+              throw new NerdError("invalid_input", "branch is required for target=baseBranch");
             target = { type: "baseBranch", branch: args.branch };
             break;
           case "commit":
-            if (!args.sha) throw new NerdError("invalid_input", "sha is required for target=commit");
+            if (!args.sha)
+              throw new NerdError("invalid_input", "sha is required for target=commit");
             target = { type: "commit", sha: args.sha, title: null };
             break;
           case "custom":
-            if (!args.instructions) throw new NerdError("invalid_input", "instructions is required for target=custom");
+            if (!args.instructions)
+              throw new NerdError("invalid_input", "instructions is required for target=custom");
             target = { type: "custom", instructions: args.instructions };
             break;
           default:
@@ -542,7 +549,10 @@ The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSec
 
 ${MODEL_ROUTING_BLOCK}`,
       inputSchema: {
-        provider: z.string().optional().describe("Optional substring filter over model id/display name."),
+        provider: z
+          .string()
+          .optional()
+          .describe("Optional substring filter over model id/display name."),
       },
       annotations: {
         readOnlyHint: true,

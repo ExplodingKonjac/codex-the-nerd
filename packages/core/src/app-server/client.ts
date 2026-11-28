@@ -17,11 +17,11 @@ import type {
   ThreadItemsListResponse,
   ThreadListParams,
   ThreadListResponse,
-  ThreadSetNameParams,
   ThreadReadParams,
   ThreadReadResponse,
   ThreadResumeParams,
   ThreadResumeResponse,
+  ThreadSetNameParams,
   ThreadStartParams,
   ThreadStartResponse,
   ThreadTurnsListParams,
@@ -59,8 +59,9 @@ export class AppServerClient {
   private initializePromise: Promise<InitializeResponse> | null = null;
   private initialized = false;
   private serverInfo: InitializeResponse | null = null;
-  private exitListeners: Array<(info: { code: number | null; signal: NodeJS.Signals | null }) => void> =
-    [];
+  private exitListeners: Array<
+    (info: { code: number | null; signal: NodeJS.Signals | null }) => void
+  > = [];
 
   constructor(options: AppServerClientOptions) {
     this.logger = options.logger;
