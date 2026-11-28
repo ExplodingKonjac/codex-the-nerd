@@ -38,6 +38,8 @@ The tool descriptions teach the agent to pick deliberately:
 
 Requirements: Node.js ≥ 20.19, Codex CLI 0.172.x installed and logged in (`codex login`), and a git worktree (recommended).
 
+The plugin ships a self-contained server bundle (`plugins/codex-nerd/server/index.js`). Nothing is fetched from npm at install or run time.
+
 ### Claude Code
 
 ```bash
@@ -48,20 +50,19 @@ claude plugin install codex-nerd@codex-the-nerd
 ### Antigravity
 
 ```bash
-git clone https://github.com/ExplodingKonjac/codex-the-nerd
-agy plugin install ./codex-the-nerd/plugins/codex-nerd
+agy plugin install https://github.com/ExplodingKonjac/codex-the-nerd
+```
+
+Or from a checkout:
+
+```bash
+agy plugin install ./plugins/codex-nerd
 agy plugin validate plugins/codex-nerd --strict
 ```
 
-Or install the local directory: `agy plugin install ./plugins/codex-nerd`.
-
 ### OpenCode 2.x
 
-```bash
-opencode plugin add codex-the-nerd-opencode@0.1.0
-```
-
-Manual MCP config also works:
+Add the MCP server manually, pointing at the bundled entry point with an absolute path:
 
 ```jsonc
 {
@@ -69,7 +70,11 @@ Manual MCP config also works:
     "servers": {
       "codex": {
         "type": "local",
-        "command": ["npx", "-y", "codex-the-nerd@0.1.0", "mcp"],
+        "command": [
+          "node",
+          "/absolute/path/to/codex-the-nerd/plugins/codex-nerd/server/index.js",
+          "mcp"
+        ],
         "timeout": { "execution": 900000 }
       }
     }
@@ -77,10 +82,12 @@ Manual MCP config also works:
 }
 ```
 
-Check the environment at any time:
+OpenCode exposes the tools as `codex_start_session`, `codex_send_task`, etc.
+
+Check the environment at any time from a checkout:
 
 ```bash
-npx -y codex-the-nerd@0.1.0 doctor
+node plugins/codex-nerd/server/index.js doctor
 ```
 
 ## The delegation loop
@@ -138,20 +145,22 @@ codex-the-nerd (Node/TypeScript)
 Codex (auto-review, workspace sandbox, model catalog)
 ```
 
-The repository is also a **fusion plugin package**: `plugins/codex-nerd` is simultaneously a Claude Code plugin, an Antigravity plugin, and a portable Agent Plugins v1 package, sharing one set of skills. See [docs/architecture.md](docs/architecture.md).
+The repository is also a **fusion plugin package**: `plugins/codex-nerd` is simultaneously a Claude Code plugin, an Antigravity plugin, and a portable Agent Plugins v1 package, sharing one set of skills. The same directory ships the single-file server bundle at `server/index.js`, so the plugin has no registry dependency. See [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
 ```bash
 pnpm install
 pnpm gen:protocol     # regenerate app-server types from the installed Codex
-pnpm build
+pnpm build            # builds packages and regenerates the plugin bundle
 pnpm typecheck
 pnpm lint
 pnpm test
 pnpm check:plugins
 pnpm check:versions
 ```
+
+`pnpm build` writes `plugins/codex-nerd/server/index.js`; commit the result with your changes. CI fails when the committed bundle differs from a fresh build.
 
 The protocol types are vendored from `codex-cli 0.172.0`. The app-server is experimental; see [docs/compatibility.md](docs/compatibility.md).
 
@@ -160,8 +169,8 @@ The protocol types are vendored from `codex-cli 0.172.0`. The app-server is expe
 - stdio transport only in v1; no remote HTTP server or multi-user auth.
 - Codex app-server protocol may drift; pin/verify the Codex version.
 - No interactive approval bridge; use auto-review or `approvals: "never"`.
-- OpenCode support targets V2 only (`@opencode/plugin` 2.x).
-- The npm package must be published for plugin manifests to work; the repository itself is source-only.
+- OpenCode requires a manual MCP entry; no OpenCode plugin adapter is shipped.
+- Node.js must be installed; there is no standalone binary.
 
 ## License
 

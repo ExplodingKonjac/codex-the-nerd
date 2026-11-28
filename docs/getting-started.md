@@ -12,12 +12,15 @@
 
   `codex-the-nerd` drives `codex app-server` over stdio; it uses your existing Codex authentication and `CODEX_HOME`.
 - A **git worktree** for the project you delegate in (recommended; Codex may refuse writes outside git).
-- Network access the first time `npx` fetches the published server.
+
+The plugin ships its own server bundle, so there is no package to install from npm and no first-run download.
 
 ## Verify the environment
 
+From a repository checkout:
+
 ```bash
-npx -y codex-the-nerd@0.1.0 doctor
+node plugins/codex-nerd/server/index.js doctor
 ```
 
 The doctor checks Node, the Codex binary and version, the state directory, the app-server handshake (`initialize` + `model/list`), the curated Astra/Sol/Terra model ids, and the resolved workspace. Use `--json` for scripts.
@@ -43,13 +46,13 @@ Claude Code exposes the tools as `mcp__plugin_codex-nerd_codex__<tool>`. The plu
 
 ## Antigravity
 
-Install the fused plugin directory:
+Install the plugin directly from GitHub or from a local checkout:
 
 ```bash
+agy plugin install https://github.com/ExplodingKonjac/codex-the-nerd
+# or from a local checkout:
 agy plugin install ./plugins/codex-nerd
-# or from GitHub:
-git clone https://github.com/ExplodingKonjac/codex-the-nerd
-agy plugin install ./codex-the-nerd/plugins/codex-nerd
+agy plugin validate plugins/codex-nerd --strict
 ```
 
 The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json` (Antigravity native), so it works with or without `enable-agent-plugins-spec`. It also ships five skills and a `model_decision` rule.
@@ -64,13 +67,7 @@ Antigravity defaults MCP tools to **Ask** permission and lazily discovers them. 
 
 ## OpenCode 2.x
 
-```bash
-opencode plugin add codex-the-nerd-opencode@0.1.0
-```
-
-The plugin registers the MCP server (unless a server named `codex` already exists) and adds a `/nerd` command. It is V2-only; OpenCode 1.x uses an incompatible plugin API.
-
-Manual configuration:
+OpenCode uses a manual MCP entry that points at the bundled server. Use an absolute path to your checkout (or to the installed plugin directory):
 
 ```jsonc
 {
@@ -79,7 +76,11 @@ Manual configuration:
     "servers": {
       "codex": {
         "type": "local",
-        "command": ["npx", "-y", "codex-the-nerd@0.1.0", "mcp"],
+        "command": [
+          "node",
+          "/absolute/path/to/codex-the-nerd/plugins/codex-nerd/server/index.js",
+          "mcp"
+        ],
         "cwd": ".",
         "environment": { "CODEX_NERD_LOG": "warn" },
         "timeout": { "execution": 900000 }
@@ -111,12 +112,11 @@ After the turn completes, read `get_changes` and re-run `node --test` yourself. 
 
 ## Local development of the server
 
-Plugin manifests pin `npx codex-the-nerd@<version>`, so they use the published package. To test local changes end-to-end:
+The plugin manifest points at `${PLUGIN_ROOT}/server/index.js`, so the bundle in `plugins/codex-nerd/` is what users actually run. Rebuild it before testing local changes:
 
 ```bash
 pnpm build
-# point an MCP client at the local bundle:
-node packages/mcp-server/dist/index.js mcp
+node plugins/codex-nerd/server/index.js mcp
 ```
 
-Or publish a dev version and update the pins with `node scripts/sync-version.mjs <version>`.
+`pnpm build` builds the workspace packages and then regenerates the plugin bundle. Commit the rebuilt bundle; CI fails when it is stale.

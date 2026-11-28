@@ -31,16 +31,46 @@ for (const relative of [
   readJson(relative);
 }
 
-const pins = [
-  readJson("plugins/codex-nerd/mcp.json")?.mcpServers?.codex?.args ?? [],
-  readJson("plugins/codex-nerd/mcp_config.json")?.mcpServers?.codex?.args ?? [],
-  readJson("plugins/codex-nerd/.mcp.json")?.mcpServers?.codex?.args ?? [],
+const servers = [
+  { file: "plugins/codex-nerd/.mcp.json", variable: "CLAUDE_PLUGIN_ROOT" },
+  { file: "plugins/codex-nerd/mcp.json", variable: "PLUGIN_ROOT" },
+  { file: "plugins/codex-nerd/mcp_config.json", variable: "PLUGIN_ROOT" },
 ];
 
-for (const args of pins) {
-  const joined = args.join(" ");
-  if (!joined.includes(`codex-the-nerd@${version}`)) {
-    errors.push(`npx pin does not match version ${version}: ${joined}`);
+for (const { file, variable } of servers) {
+  const data = readJson(file);
+  const server = data?.mcpServers?.codex;
+  if (!server) {
+    errors.push(`${file}: missing mcpServers.codex`);
+    continue;
+  }
+  if (server.command !== "node") {
+    errors.push(`${file}: command must be "node" (found ${JSON.stringify(server.command)})`);
+  }
+  const args = Array.isArray(server.args) ? server.args : [];
+  const expected = `\${${variable}}/server/index.js`;
+  if (args[0] !== expected || args[1] !== "mcp") {
+    errors.push(`${file}: args must start with [${JSON.stringify(expected)}, "mcp"]`);
+  }
+  if (
+    JSON.stringify(server).includes("npx") ||
+    JSON.stringify(server).includes("codex-the-nerd@")
+  ) {
+    errors.push(`${file}: must not depend on an npm-published package`);
+  }
+}
+
+const bundle = path.join(pluginDir, "server/index.js");
+if (!fs.existsSync(bundle)) {
+  errors.push("plugins/codex-nerd/server/index.js is missing; run pnpm build");
+} else {
+  const result = spawnSync(process.execPath, [bundle, "--version"], { encoding: "utf8" });
+  if (result.status !== 0) {
+    errors.push(`plugin bundle failed to run: ${(result.stderr ?? "").trim()}`);
+  } else if (result.stdout.trim() !== version) {
+    errors.push(
+      `plugin bundle reports ${JSON.stringify(result.stdout.trim())}, expected ${version}`,
+    );
   }
 }
 
@@ -113,4 +143,4 @@ if (errors.length) {
   for (const error of errors) console.error(`error: ${error}`);
   process.exit(1);
 }
-console.log(`Plugin artifacts are consistent at version ${version}.`);
+console.log(`Plugin artifacts are self-contained and consistent at version ${version}.`);

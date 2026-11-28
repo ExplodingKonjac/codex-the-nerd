@@ -79,14 +79,18 @@ action on its own.
 
 ## Supply chain
 
-- Plugin manifests launch a pinned `npx codex-the-nerd@<version>` or a local
-  bundle. Pin exact versions; do not switch to `@latest` in a distributed
-  plugin.
-- The Claude marketplace copies the plugin body at install time. Review changes
-  to `plugins/` as code.
+- The plugin ships a committed, single-file server bundle
+  (`plugins/codex-nerd/server/index.js`); installs do not fetch code from npm.
+- The bundle is generated from this repository. Review changes to `plugins/` as
+  code; `plugins/codex-nerd/server/THIRD_PARTY_NOTICES.md` lists the inlined
+  dependencies (MCP SDK, zod).
+- CI rebuilds the bundle and fails if the committed copy does not match source,
+  so a release cannot silently ship a different binary.
+- The Claude marketplace copies the plugin body at install time. Review the
+  diff before updating.
 - Antigravity plugins can bundle skills, rules, agents, hooks, and MCP servers.
-  This plugin ships only skills, a rule, and the MCP config; review the files
-  before enabling.
+  This plugin ships skills, a rule, and the MCP config; review the files before
+  enabling.
 - Codex itself is a separate supply chain: keep it updated and review its
   sandbox/approval configuration.
 

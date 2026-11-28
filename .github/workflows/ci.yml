@@ -29,6 +29,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
+      - run: |
+          if [ -n "$(git status --porcelain -- plugins/codex-nerd/server)" ]; then
+            echo "Plugin bundle is stale. Run pnpm build and commit the result."
+            git status --short -- plugins/codex-nerd/server
+            exit 1
+          fi
       - run: pnpm test
       - run: node scripts/sync-version.mjs --check
       - run: node scripts/check-plugins.mjs

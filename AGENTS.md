@@ -12,9 +12,10 @@ criteria, deliberate model routing, and verifiable results.
 
 - `packages/core` — app-server client, session manager, workspace policy,
   prompts, model routing. Private workspace package.
-- `packages/mcp-server` — the published `codex-the-nerd` CLI/MCP server.
-- `packages/opencode-plugin` — V2-only OpenCode adapter.
-- `plugins/codex-nerd` — fused Claude/Antigravity/Agent-Plugins artifact.
+- `packages/mcp-server` — the `codex-the-nerd` CLI/MCP server source. Private;
+  it is bundled into the plugin rather than published.
+- `plugins/codex-nerd` — fused Claude/Antigravity/Agent-Plugins artifact,
+  including the committed `server/index.js` bundle.
 - `docs/` — architecture, tools, sessions, models, security, compatibility,
   troubleshooting, ADRs.
 - `scripts/` — version sync, plugin checks, model checks, E2E.
@@ -49,9 +50,12 @@ CODEX_NERD_E2E=1 pnpm e2e
    requests; rely on `auto_review` or `approvals: "never"`.
 6. **Plugin fusion.** `plugins/codex-nerd` must remain valid for Claude Code,
    Antigravity native, and Agent Plugins v1. Keep `.mcp.json`, `mcp.json`, and
-   `mcp_config.json` in sync; `pnpm check:plugins` enforces versions and pins.
-7. **Pinned distribution.** Plugin manifests use an exact
-   `codex-the-nerd@<version>`; `scripts/sync-version.mjs` updates every pin.
+   `mcp_config.json` in sync; `pnpm check:plugins` enforces their paths and
+   versions.
+7. **Self-contained distribution.** The plugin runs
+   `${PLUGIN_ROOT}/server/index.js`; never reintroduce an `npx` or npm-package
+   dependency. `pnpm build` regenerates the committed bundle, and CI fails when
+   the committed copy is stale. OpenCode is configured manually.
 8. **Codex app-server is experimental.** Vendor generated types; do not
    hand-write wire types; document version assumptions.
 

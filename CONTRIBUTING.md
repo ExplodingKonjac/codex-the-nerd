@@ -22,6 +22,10 @@ pnpm test
 pnpm build
 ```
 
+`pnpm build` also regenerates the committed plugin bundle at
+`plugins/codex-nerd/server/index.js`. Commit the rebuilt bundle with source
+changes; CI fails when it is stale.
+
 For protocol changes:
 
 ```bash
@@ -35,6 +39,7 @@ experimental. Record the tested Codex version in `docs/compatibility.md`.
 For plugin changes:
 
 ```bash
+pnpm build:plugin
 claude plugin validate plugins/codex-nerd
 claude plugin validate .
 agy plugin validate plugins/codex-nerd --strict
@@ -73,13 +78,15 @@ and any skill/rule wording. Tests assert the agent-facing table.
 
 1. Decide the version.
 2. `node scripts/sync-version.mjs X.Y.Z`
-3. Update `CHANGELOG`-style release notes (GitHub release notes are generated).
+3. `pnpm build` to regenerate the bundle with the new version.
 4. Run the full gate: `pnpm lint && pnpm typecheck && pnpm build && pnpm test &&
    pnpm check:plugins && pnpm check:versions`.
-5. Commit, tag `vX.Y.Z`, push the tag. The release workflow publishes
-   `codex-the-nerd` and `codex-the-nerd-opencode` and creates a GitHub release.
+5. Commit the version bump and the rebuilt bundle, tag `vX.Y.Z`, push the tag.
+   The release workflow verifies the bundle, zips the plugin, and creates a
+   GitHub release with the zip.
 
-The plugin pins and both npm package versions are kept identical.
+There is no npm publish step: the plugin version, bundle version, and package
+versions are kept identical by `scripts/sync-version.mjs`.
 
 ## Security
 

@@ -1,6 +1,7 @@
 # ADR 0003: OpenCode V2 only, with an auto-registering plugin
 
-- **Status:** accepted
+- **Status:** superseded by [ADR 0004](0004-self-contained-bundle.md); the
+  OpenCode adapter package was removed in favor of a manual MCP entry.
 - **Date:** 2026-11-28
 
 ## Context

@@ -1,11 +1,16 @@
-# codex-the-nerd
+# codex-the-nerd (source package)
 
 Codex as a disciplined subagent MCP service: hard, bounded, checkable work with
 deliberate model routing.
 
+This package is private. The shipped artifact is the single-file bundle at
+`plugins/codex-nerd/server/index.js`; this package is the source for it and for
+local CLI use.
+
 ```bash
-npx -y codex-the-nerd@0.1.0 doctor
-npx -y codex-the-nerd@0.1.0 mcp   # stdio MCP server
+pnpm build:plugin
+node plugins/codex-nerd/server/index.js doctor
+node plugins/codex-nerd/server/index.js mcp   # stdio MCP server
 ```
 
 ## What it provides

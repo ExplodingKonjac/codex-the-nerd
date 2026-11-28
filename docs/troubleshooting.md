@@ -3,7 +3,7 @@
 Start with:
 
 ```bash
-npx -y codex-the-nerd@0.1.0 doctor
+node plugins/codex-nerd/server/index.js doctor
 ```
 
 `doctor --json` gives machine-readable checks for Node, Codex, the state
@@ -15,8 +15,8 @@ directory, the app-server handshake, the model catalog, and the workspace.
   launches the MCP server.
 - If Codex lives outside `PATH`, set `CODEX_NERD_CODEX_BIN=/absolute/path/to/codex`
   in the MCP server environment.
-- Plugin manifests run `npx`; make sure the process that launches the MCP server
-  can see your shell's `PATH`.
+- Plugin manifests run `node`; make sure the process that launches the MCP server
+  has `node` on its `PATH` and can see your shell's `PATH` for `codex`.
 
 ## `codex_not_authenticated` / app-server fails to initialize
 
@@ -66,7 +66,7 @@ their own timeouts:
 - Claude Code: 15-minute per-call timeout from the plugin; auto-backgrounds long
   main-conversation calls after 2 minutes.
 - Antigravity: `timeoutSeconds: 900` in the plugin MCP config.
-- OpenCode: `timeout.execution: 900000` from the plugin/manual config.
+- OpenCode: `timeout.execution: 900000` from the manual MCP config.
 
 ## `approval_blocked` or warnings about declined approvals
 
@@ -117,19 +117,30 @@ returns the real ids; pass one explicitly. Update
 retired. Until then, Astra/Sol/Terra aliases resolve to the curated ids and may
 fail if Codex rejects them.
 
-## npx/plugin startup is slow or fails
+## The plugin server fails to start
 
-The first `npx` run downloads the package. Pin an exact version and ensure the
-host can reach the npm registry. For offline or air-gapped setups, build the
-server locally and point your MCP config at `node /path/to/dist/index.js mcp`
-instead of the pinned npx entry.
+The plugin runs `node ${PLUGIN_ROOT}/server/index.js mcp`; there is no download
+step. Check, in order:
+
+- `node --version` is ≥ 20.19 on the `PATH` the host uses.
+- `plugins/codex-nerd/server/index.js` exists in the installed plugin copy.
+  Marketplace installs copy the plugin body, including `server/`.
+- Run it manually to see the real error:
+
+  ```bash
+  node /path/to/plugins/codex-nerd/server/index.js doctor
+  ```
+
+- `CODEX_NERD_LOG=debug` in the MCP server environment makes startup failures
+  visible in the host logs.
 
 ## Claude Code does not show the plugin
 
 - Validate: `claude plugin validate plugins/codex-nerd`.
 - Re-add the marketplace after edits, or use `--plugin-dir` for development.
 - Check `/mcp` for `plugin:codex-nerd:codex`; check `/plugin` errors.
-- The plugin uses `npx`; confirm the Claude Code process can run it.
+- Confirm the installed copy contains `server/index.js`; if it is missing, the
+  plugin was installed before the bundle was added.
 
 ## Antigravity does not load the plugin
 
@@ -140,11 +151,12 @@ instead of the pinned npx entry.
 - MCP tools may be lazily discovered; search for `codex` in the tool picker.
 - Allow `mcp(codex/*)` if Ask permission prompts block the workflow.
 
-## OpenCode does not load the plugin
+## OpenCode does not load the MCP server
 
-- This package targets OpenCode V2 (`>=2.3.0`). V1 is unsupported.
-- `opencode plugin list` should show `codex-the-nerd-opencode`.
-- If a server named `codex` already exists, the plugin leaves it untouched.
+- OpenCode is configured manually; there is no plugin package to install.
+- Add a local MCP entry with `command: ["node", "<absolute path>/server/index.js", "mcp"]`.
+- Use an absolute path: OpenCode may resolve relative paths from a different
+  working directory.
 - Tool names are `codex_start_session`, etc.
 
 ## Logs

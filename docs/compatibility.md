@@ -8,7 +8,7 @@ Verified on 2026-11-28 against locally installed tools.
 | Codex CLI | 0.172.0 | app-server protocol is experimental; types are vendored |
 | Claude Code | 2.1.283 | plugin manifest, marketplace, MCP, skills |
 | Antigravity CLI | 1.5.18 | fused plugin + native MCP config, strict validation |
-| OpenCode | 2.3.0 | V2 plugin API; `@opencode/plugin` 2.4.x types |
+| OpenCode | 2.3.0 | manual MCP entry pointing at `server/index.js` |
 | MCP TypeScript SDK | 1.32.2 | negotiates classic revisions (≤2025-11-25) |
 | Agent Plugins | 1.0.0 | `plugin.json` + `mcp.json` + `skills/` |
 
@@ -54,12 +54,11 @@ once with `approvals: "never"` and returns a warning.
 
 ### OpenCode
 
-- V2 only. OpenCode 1.x has an incompatible plugin API (`plugin` vs `plugins`,
-  `mcp.<name>` vs `mcp.servers.<name>`, `enabled` vs `disabled`).
+- Configured manually: add a local MCP server whose command is
+  `["node", "<checkout>/plugins/codex-nerd/server/index.js", "mcp"]`.
 - Tools are named `<server>_<tool>` → `codex_start_session`, etc.
 - Code Mode is the default; tools are grouped under `codex`.
-- Execution timeout is set to 15 minutes by the plugin; the manual config sets
-  the same.
+- Set `timeout.execution` to 15 minutes to match the other hosts.
 
 ## MCP protocol
 
@@ -72,10 +71,12 @@ The tasks extension is not implemented; async behavior is modeled explicitly by
 ## Versioning
 
 - `0.x` while the Codex app-server integration stabilizes.
-- Plugin pins and package versions are kept identical by
-  `scripts/sync-version.mjs`.
-- `claude plugin validate`, `agy plugin validate`, JSON/skill checks, and
-  version checks run in CI. Install the CLIs locally to run the full
+- The plugin version, bundle version, and package versions are kept identical
+  by `scripts/sync-version.mjs`; it runs the bundle and compares its reported
+  version.
+- CI rebuilds the bundle and fails if the committed copy is stale, then runs
+  `claude plugin validate`, `agy plugin validate`, JSON/skill checks, and a
+  bundle smoke test. Install the CLIs locally to run the full
   `pnpm check:plugins`.
 
 ## Minimum versions
@@ -83,5 +84,5 @@ The tasks extension is not implemented; async behavior is modeled explicitly by
 - Node `>=20.19.0`
 - Claude Code `>=2.1.28x` (plugin MCP support; tool search is optional)
 - Antigravity `>=1.5`
-- OpenCode `>=2.3.0` (`@opencode/plugin` `>=2.3.0 <3`)
+- OpenCode `>=2.3.0` (manual MCP configuration)
 - Codex CLI `0.172.x` tested; newer versions allowed with warnings

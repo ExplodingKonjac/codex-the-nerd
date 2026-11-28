@@ -22,10 +22,28 @@ One app-server child is spawned lazily per MCP process and multiplexes every ses
 | Package | Name | Responsibility |
 | --- | --- | --- |
 | `packages/core` | `@codex-the-nerd/core` (private) | app-server protocol types, JSON-RPC client, session manager, workspace policy, prompts, model routing |
-| `packages/mcp-server` | `codex-the-nerd` | `mcp` and `doctor` CLI, 12 tools, 5 prompts, rendering |
-| `packages/opencode-plugin` | `codex-the-nerd-opencode` | OpenCode 2.x adapter that registers the MCP server and `/nerd` |
+| `packages/mcp-server` | `codex-the-nerd` (private) | `mcp` and `doctor` CLI, 12 tools, 5 prompts, rendering |
 
-`codex-the-nerd` is bundled with core inlined, so the npm artifact is self-contained apart from its declared dependencies (`@modelcontextprotocol/sdk`, `zod`).
+`packages/mcp-server` is private: the shipped artifact is the bundled
+`plugins/codex-nerd/server/index.js`, built by `scripts/build-plugin.mjs` with
+all runtime dependencies inlined.
+
+## Distribution
+
+The plugin is self-contained; nothing is installed from npm.
+
+- `pnpm build:plugin` bundles `packages/mcp-server` (with core, the MCP SDK, and
+  zod inlined) into `plugins/codex-nerd/server/index.js`. The bundle is
+  committed so installs from Git or a release zip need no build step.
+- Each host config points at the bundle with its own root variable:
+  Claude Code uses `${CLAUDE_PLUGIN_ROOT}/server/index.js`, Antigravity and
+  Agent Plugins use `${PLUGIN_ROOT}/server/index.js`.
+- CI rebuilds the bundle and fails if the committed copy differs from source;
+  it also runs the bundle's `--version` and `check:plugins` smoke checks.
+- OpenCode has no portable plugin format and is configured manually with an
+  absolute path to the same bundle.
+
+Users still need Node.js ≥ 20.19 and a Codex installation.
 
 ## Session identity
 
@@ -103,6 +121,6 @@ The generated protocol types are vendored from `codex-cli 0.172.0` under `packag
 - **Antigravity native**: root `plugin.json`, `mcp_config.json`, `skills/`, `rules/`.
 - **Agent Plugins v1**: root `plugin.json` (`$schema: https://agent-plugins.org/schemas/1.0.0/...`), `mcp.json`, `skills/`.
 
-The repo root is also the Claude marketplace (`.claude-plugin/marketplace.json`). OpenCode has no portable plugin format, so it gets a thin npm adapter. This is the "marketplace + plugin fusion" structure: one catalog, one plugin body, one server, host-specific adapters only where the host requires them.
+The repo root is also the Claude marketplace (`.claude-plugin/marketplace.json`). The plugin body contains the server bundle, so a marketplace or GitHub install is fully self-contained. OpenCode consumes the same bundle through a manual MCP entry. This is the "marketplace + plugin fusion" structure: one catalog, one plugin body, one server.
 
-See [decisions/0002-fused-plugin.md](decisions/0002-fused-plugin.md).
+See [decisions/0002-fused-plugin.md](decisions/0002-fused-plugin.md) and [decisions/0004-self-contained-bundle.md](decisions/0004-self-contained-bundle.md).

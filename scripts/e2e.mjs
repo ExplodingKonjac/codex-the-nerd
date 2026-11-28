@@ -17,7 +17,8 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 
 const root = path.resolve(import.meta.dirname, "..");
-const serverEntry = path.join(root, "packages/mcp-server/dist/index.js");
+// Test the artifact users actually install, not a separate dev build.
+const serverEntry = path.join(root, "plugins/codex-nerd/server/index.js");
 const sdkRoot = path.join(
   root,
   "packages/mcp-server/node_modules/@modelcontextprotocol/sdk/dist/esm",

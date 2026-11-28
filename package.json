@@ -2,7 +2,7 @@
   "name": "codex-the-nerd-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "Codex as a disciplined subagent MCP service, packaged for Claude Code, Antigravity, and OpenCode.",
+  "description": "Codex as a disciplined subagent MCP service, distributed as a self-contained plugin for Claude Code, Antigravity, and OpenCode.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -10,7 +10,8 @@
   },
   "packageManager": "pnpm@10.24.0",
   "scripts": {
-    "build": "pnpm -r --filter './packages/**' build",
+    "build": "pnpm -r --filter './packages/**' build && node scripts/build-plugin.mjs",
+    "build:plugin": "node scripts/build-plugin.mjs",
     "typecheck": "pnpm -r --filter './packages/**' typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -22,7 +23,7 @@
     "check:plugins": "node scripts/check-plugins.mjs",
     "check:models": "node scripts/check-models.mjs",
     "e2e": "node scripts/e2e.mjs",
-    "doctor": "node packages/mcp-server/dist/index.js doctor"
+    "doctor": "node plugins/codex-nerd/server/index.js doctor"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.4",

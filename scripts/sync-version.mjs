@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -18,23 +19,12 @@ const jsonFiles = [
   "package.json",
   "packages/core/package.json",
   "packages/mcp-server/package.json",
-  "packages/opencode-plugin/package.json",
   "plugins/codex-nerd/plugin.json",
   "plugins/codex-nerd/.claude-plugin/plugin.json",
   ".claude-plugin/marketplace.json",
 ];
 
-const textFiles = [
-  "packages/mcp-server/src/version.ts",
-  "packages/opencode-plugin/src/version.ts",
-  "plugins/codex-nerd/README.md",
-  "packages/mcp-server/README.md",
-  "packages/opencode-plugin/README.md",
-  "README.md",
-  "docs/getting-started.md",
-];
-
-const pinPattern = /codex-the-nerd(?:-opencode)?@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g;
+const textFiles = ["packages/mcp-server/src/version.ts"];
 const mismatches = [];
 
 function updateJson(relative) {
@@ -60,35 +50,37 @@ function updateText(relative) {
   const absolute = path.join(root, relative);
   if (!fs.existsSync(absolute)) return;
   const original = fs.readFileSync(absolute, "utf8");
-  let next = original;
-  if (relative.endsWith("version.ts")) {
-    next = original.replace(
-      /export const VERSION = "[^"]+";/,
-      `export const VERSION = "${version}";`,
-    );
-  } else {
-    next = original.replace(pinPattern, (match) =>
-      match.startsWith("codex-the-nerd-opencode@")
-        ? `codex-the-nerd-opencode@${version}`
-        : `codex-the-nerd@${version}`,
-    );
-  }
-  if (next !== original) {
-    if (check) mismatches.push(relative);
-    else fs.writeFileSync(absolute, next);
-  }
+  const next = original.replace(
+    /export const VERSION = "[^"]+";/,
+    `export const VERSION = "${version}";`,
+  );
+  if (next === original) return;
+  if (check) mismatches.push(relative);
+  else fs.writeFileSync(absolute, next);
 }
 
 for (const file of jsonFiles) updateJson(file);
 for (const file of textFiles) updateText(file);
 
 if (check) {
+  const bundle = path.join(root, "plugins/codex-nerd/server/index.js");
+  if (!fs.existsSync(bundle)) {
+    mismatches.push("plugins/codex-nerd/server/index.js (missing; run pnpm build)");
+  } else {
+    const result = spawnSync(process.execPath, [bundle, "--version"], { encoding: "utf8" });
+    if (result.status !== 0 || result.stdout.trim() !== version) {
+      mismatches.push(
+        `plugins/codex-nerd/server/index.js (reports ${JSON.stringify(result.stdout.trim())})`,
+      );
+    }
+  }
+
   if (mismatches.length) {
     console.error(`Version drift (expected ${version}) in:`);
     for (const file of mismatches) console.error(`- ${file}`);
     process.exit(1);
   }
-  console.log(`Versions and npx pins are consistent at ${version}.`);
+  console.log(`Versions and the plugin bundle are consistent at ${version}.`);
 } else {
-  console.log(`Synced workspace version and plugin pins to ${version}.`);
+  console.log(`Synced versions to ${version}. Run pnpm build:plugin to refresh the bundle.`);
 }

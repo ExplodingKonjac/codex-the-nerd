@@ -15,7 +15,7 @@ formats differ:
 - Agent Plugins (portable clients, including Antigravity with the flag on):
   root `plugin.json` (`$schema: https://agent-plugins.org/...`) + `mcp.json` +
   `skills/`.
-- OpenCode: an npm package exporting `Plugin.define`, with `ctx.mcp.transform`.
+- OpenCode: a manual MCP entry pointing at the same server bundle.
 
 Duplicating skills and MCP configuration per host would drift. The repo also
 needs to be a marketplace, not just a plugin.
@@ -30,8 +30,8 @@ Use one plugin directory, `plugins/codex-nerd`, as the fused body:
   `rules/`, and either `mcp.json` (flag on) or `mcp_config.json` (native
   fallback).
 - The repo root is the Claude marketplace.
-- OpenCode gets a thin npm adapter (`codex-the-nerd-opencode`) because it has no
-  portable plugin format.
+- OpenCode is configured manually with an absolute path to the bundled server;
+  it gets no adapter package.
 
 The root `plugin.json` includes `version` and `logo` as extra fields:
 Agent Plugins clients ignore unknown fields, while Antigravity's native loader
@@ -49,5 +49,8 @@ flag changes which MCP file Antigravity uses; the manifest cannot express
 Antigravity-specific metadata beyond the tolerated extras.
 
 **Mitigations:** `scripts/check-plugins.mjs` validates both CLIs and asserts
-version/pin consistency; `docs/compatibility.md` records the tested `agy`
+version/path consistency; `docs/compatibility.md` records the tested `agy`
 behavior; the plugin README explains the two MCP files.
+
+**Update:** the npm adapter and pinned `npx` distribution were replaced by a
+committed single-file bundle; see [ADR 0004](0004-self-contained-bundle.md).

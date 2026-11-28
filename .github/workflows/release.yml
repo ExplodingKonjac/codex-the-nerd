@@ -6,10 +6,9 @@ on:
 
 permissions:
   contents: write
-  id-token: write
 
 jobs:
-  publish:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +19,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -28,13 +26,20 @@ jobs:
       - run: pnpm test
       - run: node scripts/sync-version.mjs --check
       - run: node scripts/check-plugins.mjs
-      - name: Publish npm packages
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Verify the committed plugin bundle is current
         run: |
-          pnpm --filter codex-the-nerd publish --access public --no-git-checks
-          pnpm --filter codex-the-nerd-opencode publish --access public --no-git-checks
+          if [ -n "$(git status --porcelain -- plugins/codex-nerd/server)" ]; then
+            echo "Plugin bundle is stale. Run pnpm build and commit the result."
+            git status --short -- plugins/codex-nerd/server
+            exit 1
+          fi
+      - name: Package plugin
+        run: |
+          cd plugins
+          zip -qr "../codex-nerd-${GITHUB_REF_NAME}.zip" codex-nerd
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" --generate-notes
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --generate-notes \
+            "codex-nerd-${GITHUB_REF_NAME}.zip"
