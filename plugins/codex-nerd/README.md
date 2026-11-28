@@ -30,9 +30,10 @@ claude --plugin-dir ./plugins/codex-nerd
 **Antigravity**:
 
 ```bash
-agy plugin install <path-to>/plugins/codex-nerd
-# or from GitHub:
-agy plugin install https://github.com/<owner>/codex-the-nerd/tree/main/plugins/codex-nerd
+agy plugin install ./plugins/codex-nerd
+# or clone the repository first:
+git clone https://github.com/<owner>/codex-the-nerd
+agy plugin install ./codex-the-nerd/plugins/codex-nerd
 agy plugin validate plugins/codex-nerd --strict
 ```
 

@@ -283,6 +283,24 @@ describe("SessionManager", () => {
     await manager.shutdown();
   });
 
+  it("starts a native review turn and deletes with confirmation", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+
+    const review = await manager.review(session.session_id, {
+      target: { type: "uncommittedChanges" },
+    });
+    expect(review.session_id).toBe(session.session_id);
+    expect(fake.calls.some((call) => call.method === "review/start")).toBe(true);
+
+    const deleted = await manager.closeSession(session.session_id, "delete", true);
+    expect(deleted.closed).toBe(true);
+    expect(fake.calls.some((call) => call.method === "thread/delete")).toBe(true);
+    await manager.shutdown();
+  });
+
   it("reports routing_stale when a curated model disappears", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient({

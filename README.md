@@ -48,7 +48,8 @@ claude plugin install codex-nerd@codex-the-nerd
 ### Antigravity
 
 ```bash
-agy plugin install https://github.com/ExplodingKonjac/codex-the-nerd/tree/main/plugins/codex-nerd
+git clone https://github.com/ExplodingKonjac/codex-the-nerd
+agy plugin install ./codex-the-nerd/plugins/codex-nerd
 agy plugin validate plugins/codex-nerd --strict
 ```
 

@@ -41,9 +41,6 @@ importers:
 
   packages/mcp-server:
     dependencies:
-      '@codex-the-nerd/core':
-        specifier: workspace:*
-        version: link:../core
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@3.25.76)
@@ -51,6 +48,9 @@ importers:
         specifier: 3.25.76
         version: 3.25.76
     devDependencies:
+      '@codex-the-nerd/core':
+        specifier: workspace:*
+        version: link:../core
       '@types/node':
         specifier: 24.10.1
         version: 24.10.1

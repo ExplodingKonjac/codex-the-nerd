@@ -80,6 +80,29 @@ request for visibility.
 - If auto-review is unavailable, the session falls back to `never` with a
   warning.
 
+## Codex commands fail with a bubblewrap/namespace error
+
+On Linux, Codex's `workspace-write` sandbox uses bubblewrap. If the kernel
+disallows unprivileged user namespaces, shell commands fail with:
+
+```text
+bwrap: No permissions to create a new namespace
+```
+
+That is a Codex/host sandbox limitation, not an MCP server error. Options:
+
+- enable unprivileged user namespaces for the user, or
+- run Codex with `danger-full-access` for a trusted, isolated workspace
+  (`CODEX_NERD_ALLOW_DANGER=1` and `sandbox: "danger-full-access"`), or
+- use a Codex environment that provides a working sandbox.
+
+The real-Codex E2E harness defaults to `workspace-write`; on restrictive Linux
+hosts run it with:
+
+```bash
+CODEX_NERD_E2E=1 CODEX_NERD_E2E_SANDBOX=danger-full-access pnpm e2e
+```
+
 ## `codex_unsupported`
 
 The installed Codex does not implement an app-server method. Upgrade Codex, or

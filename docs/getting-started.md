@@ -48,7 +48,8 @@ Install the fused plugin directory:
 ```bash
 agy plugin install ./plugins/codex-nerd
 # or from GitHub:
-agy plugin install https://github.com/ExplodingKonjac/codex-the-nerd/tree/main/plugins/codex-nerd
+git clone https://github.com/ExplodingKonjac/codex-the-nerd
+agy plugin install ./codex-the-nerd/plugins/codex-nerd
 ```
 
 The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json` (Antigravity native), so it works with or without `enable-agent-plugins-spec`. It also ships five skills and a `model_decision` rule.
