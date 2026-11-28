@@ -1,0 +1,295 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { loadConfig, type NerdConfig } from "../src/config";
+import { SessionManager, type CodexClient } from "../src/session/manager";
+import { silentLogger } from "../src/logger";
+import { FakeCodexClient } from "./helpers/fake-client";
+
+const tempDirs: string[] = [];
+
+async function makeWorkspace(): Promise<string> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "codex-nerd-test-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function makeConfig(workspace: string, overrides: Partial<NerdConfig> = {}): NerdConfig {
+  return {
+    ...loadConfig(
+      {
+        CODEX_NERD_ALLOWED_ROOTS: workspace,
+        CODEX_NERD_REQUIRE_GIT: "0",
+        CODEX_NERD_WAIT_DEFAULT_SECONDS: "1",
+        CODEX_NERD_WAIT_MAX_SECONDS: "5",
+        CODEX_NERD_MAX_SESSIONS: "4",
+      },
+      workspace,
+    ),
+    maxSessions: 4,
+    waitDefaultSeconds: 1,
+    waitMaxSeconds: 5,
+    ...overrides,
+  };
+}
+
+function makeManager(
+  workspace: string,
+  fake: FakeCodexClient,
+  overrides: Partial<NerdConfig> = {},
+): SessionManager {
+  return new SessionManager({
+    config: makeConfig(workspace, overrides),
+    logger: silentLogger,
+    clientVersion: "0.1.0-test",
+    client: fake as unknown as CodexClient,
+  });
+}
+
+afterEach(async () => {
+  while (tempDirs.length) {
+    const dir = tempDirs.pop();
+    if (dir) await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+describe("SessionManager", () => {
+  it("starts a session with the nerd contract, model routing, and auto-review", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+
+    const session = await manager.startSession({ workspace, title: "Fix the bug" });
+
+    expect(session.session_id).toBeTruthy();
+    expect(session.workspace).toBe(workspace);
+    expect(session.model).toEqual({ id: "gpt-6.2-sol", label: "GPT 6.2 Sol", tier: "general" });
+    expect(session.sandbox).toBe("workspace-write");
+    expect(session.approvals).toBe("auto_review");
+    expect(session.title).toBe("Fix the bug");
+    expect(session.managed).toBe(true);
+
+    const start = fake.calls.find((call) => call.method === "thread/start");
+    expect(start?.params).toMatchObject({
+      cwd: workspace,
+      sandbox: "workspace-write",
+      approvalPolicy: "on-request",
+      approvalsReviewer: "auto_review",
+      threadSource: "codex-the-nerd",
+    });
+    expect((start?.params as { developerInstructions: string }).developerInstructions).toContain(
+      "You are the Nerd",
+    );
+    await manager.shutdown();
+  });
+
+  it("falls back to approvals=never when auto_review is unsupported", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    fake.failAutoReview = true;
+    const manager = makeManager(workspace, fake);
+
+    const session = await manager.startSession({ workspace });
+    expect(session.approvals).toBe("never");
+    expect(session.warnings.join("\n")).toContain("auto_review");
+    const starts = fake.calls.filter((call) => call.method === "thread/start");
+    expect(starts).toHaveLength(2);
+    expect((starts[1]?.params as { approvalPolicy: string }).approvalPolicy).toBe("never");
+    await manager.shutdown();
+  });
+
+  it("starts a turn, waits for completion, and extracts report, evidence, and changes", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+
+    const session = await manager.startSession({ workspace });
+    const sent = await manager.sendTask(session.session_id, {
+      task: "Add a function and a test",
+      acceptanceCriteria: ["npm test passes", "function exported"],
+      constraints: ["do not touch src/old.ts"],
+    });
+    expect(sent.state).toBe("started");
+
+    fake.completeTurn(session.session_id, sent.turn_id, {
+      text: "RESULT: pass\nCHANGES: src/add.ts\nEVIDENCE: npm test",
+      commands: [{ command: "npm test", exitCode: 0, output: "1 passed" }],
+      files: [{ path: "src/add.ts", diff: "+export const add = (a,b) => a+b" }],
+    });
+
+    const result = await manager.waitForTurn(session.session_id, { timeoutSeconds: 2 });
+    expect(result.state).toBe("completed");
+    expect(result.next).toBe("done");
+    expect(result.report).toContain("RESULT: pass");
+    expect(result.evidence[0]).toMatchObject({ command: "npm test", exit_code: 0 });
+    expect(result.changed_files).toContain("src/add.ts");
+
+    const changes = await manager.changes(session.session_id, { scope: "session" });
+    expect(changes.files.map((file) => file.path)).toContain("src/add.ts");
+    expect(changes.diff).toContain("export const add");
+    await manager.shutdown();
+  });
+
+  it("returns running on wait timeout, then completes on a later wait", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+    const sent = await manager.sendTask(session.session_id, { task: "slow task" });
+
+    const first = await manager.waitForTurn(session.session_id, { timeoutSeconds: 0 });
+    expect(first.state).toBe("running");
+    expect(first.next).toBe("call_wait_again");
+
+    fake.completeTurn(session.session_id, sent.turn_id, { text: "done" });
+    const second = await manager.waitForTurn(session.session_id, { timeoutSeconds: 2 });
+    expect(second.state).toBe("completed");
+    await manager.shutdown();
+  });
+
+  it("returns cancelled without interrupting when the wait is aborted", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+    await manager.sendTask(session.session_id, { task: "slow task" });
+
+    const controller = new AbortController();
+    controller.abort();
+    const result = await manager.waitForTurn(session.session_id, {
+      timeoutSeconds: 2,
+      signal: controller.signal,
+    });
+    expect(result.state).toBe("cancelled");
+    expect(result.next).toBe("call_wait_again");
+    expect(fake.calls.some((call) => call.method === "turn/interrupt")).toBe(false);
+    await manager.shutdown();
+  });
+
+  it("parses structured output when an output schema is provided", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+    const sent = await manager.sendTask(session.session_id, {
+      task: "return JSON",
+      outputSchema: { type: "object", properties: { ok: { type: "boolean" } } },
+    });
+    fake.completeTurn(session.session_id, sent.turn_id, {
+      text: '```json\n{"ok":true}\n```',
+    });
+    const result = await manager.waitForTurn(session.session_id, { timeoutSeconds: 2 });
+    expect(result.structured).toEqual({ ok: true });
+    await manager.shutdown();
+  });
+
+  it("steers an active turn and interrupts explicitly", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+    const sent = await manager.sendTask(session.session_id, { task: "first" });
+
+    const steered = await manager.sendTask(session.session_id, {
+      task: "correction",
+      mode: "auto",
+    });
+    expect(steered.state).toBe("steered");
+    expect(steered.turn_id).toBe(sent.turn_id);
+
+    const interrupted = await manager.interrupt(session.session_id, "wrong direction");
+    expect(interrupted.turn_id).toBe(sent.turn_id);
+    const result = await manager.waitForTurn(session.session_id, { timeoutSeconds: 2 });
+    expect(result.state).toBe("interrupted");
+    await manager.shutdown();
+  });
+
+  it("declines approval requests and records them on the session", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+
+    const response = await fake.emitRequest({
+      id: 7,
+      method: "item/commandExecution/requestApproval",
+      params: {
+        threadId: session.session_id,
+        reason: "network access",
+        command: "curl https://example.com",
+        cwd: workspace,
+      },
+    });
+    expect(response).toEqual({ decision: "decline" });
+    const inspected = await manager.getSession(session.session_id);
+    expect(inspected.pending_approval?.kind).toBe("command");
+    expect(inspected.pending_approval?.command).toContain("curl");
+    await manager.shutdown();
+  });
+
+  it("rejects attachments outside the workspace and accepts files inside it", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace });
+
+    await expect(
+      manager.sendTask(session.session_id, { task: "look", images: ["../escape.png"] }),
+    ).rejects.toThrow(/outside the session workspace/);
+
+    await fs.writeFile(path.join(workspace, "inside.png"), "png");
+    await manager.sendTask(session.session_id, { task: "look", images: ["inside.png"] });
+    const startTurn = fake.calls.find((call) => call.method === "turn/start");
+    const input = (startTurn?.params as { input: Array<{ type: string; path?: string }> }).input;
+    expect(input.some((entry) => entry.type === "localImage" && entry.path?.endsWith("inside.png"))).toBe(true);
+    await manager.shutdown();
+  });
+
+  it("enforces the session limit", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake, { maxSessions: 1 });
+    await manager.startSession({ workspace });
+    await expect(manager.startSession({ workspace })).rejects.toThrow(/Session limit/);
+    await manager.shutdown();
+  });
+
+  it("lists, forks, transcripts, and closes sessions", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace, title: "original" });
+    const sent = await manager.sendTask(session.session_id, { task: "work" });
+    fake.completeTurn(session.session_id, sent.turn_id, { text: "done" });
+    await manager.waitForTurn(session.session_id, { timeoutSeconds: 2 });
+
+    const listed = await manager.listSessions({ workspace, managedOnly: true });
+    expect(listed.sessions.map((entry) => entry.session_id)).toContain(session.session_id);
+
+    const forked = await manager.forkSession(session.session_id, { instructions: "try another way" });
+    expect(forked.session_id).not.toBe(session.session_id);
+
+    const transcript = await manager.transcript(session.session_id, { limit: 10 });
+    expect(transcript.items.some((item) => item.type === "agent_message")).toBe(true);
+
+    const closed = await manager.closeSession(session.session_id, "archive");
+    expect(closed.closed).toBe(true);
+    await expect(manager.closeSession(session.session_id, "delete")).rejects.toThrow();
+    await manager.shutdown();
+  });
+
+  it("reports routing_stale when a curated model disappears", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient({
+      models: [
+        { id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", description: "default", isDefault: true },
+      ],
+    });
+    const manager = makeManager(workspace, fake);
+    const result = await manager.listModels();
+    expect(result.routing_stale).toBe(true);
+    expect(result.models.find((model) => model.id === "gpt-6.2-sol")?.routing?.alias).toBe("sol");
+    await manager.shutdown();
+  });
+});

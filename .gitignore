@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.pnpm-store/
+.pnpm-cache/
+.npm-cache/
+.DS_Store
+*.log
+
+# Local end-to-end sandboxes and generated verification artifacts.
+.tmp/
+.e2e/

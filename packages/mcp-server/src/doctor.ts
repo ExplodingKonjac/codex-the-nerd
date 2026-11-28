@@ -1,0 +1,167 @@
+import { execFile as execFileCallback } from "node:child_process";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import {
+  createLogger,
+  MODEL_ROUTING,
+  SessionManager,
+  type NerdConfig,
+} from "@codex-the-nerd/core";
+
+const execFile = promisify(execFileCallback);
+
+export type CheckStatus = "ok" | "warn" | "error";
+
+export interface DoctorCheck {
+  name: string;
+  status: CheckStatus;
+  detail: string;
+}
+
+export interface DoctorReport {
+  ok: boolean;
+  version: string;
+  checks: DoctorCheck[];
+}
+
+function statusIcon(status: CheckStatus): string {
+  if (status === "ok") return "OK  ";
+  if (status === "warn") return "WARN";
+  return "FAIL";
+}
+
+function parseNodeVersion(version: string): [number, number, number] {
+  const match = /v?(\d+)\.(\d+)\.(\d+)/.exec(version);
+  if (!match) return [0, 0, 0];
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function nodeAtLeast(version: string, major: number, minor: number): boolean {
+  const [currentMajor, currentMinor] = parseNodeVersion(version);
+  return currentMajor > major || (currentMajor === major && currentMinor >= minor);
+}
+
+export async function runDoctor(config: NerdConfig, version: string): Promise<DoctorReport> {
+  const checks: DoctorCheck[] = [];
+  const logger = createLogger({ level: "error" });
+
+  checks.push({
+    name: "node",
+    status: nodeAtLeast(process.versions.node, 20, 19) ? "ok" : "error",
+    detail: `Node ${process.version} (requires >=20.19.0)`,
+  });
+
+  try {
+    const { stdout, stderr } = await execFile(config.codexBin, ["--version"], {
+      timeout: 10_000,
+      maxBuffer: 1024 * 1024,
+    });
+    const output = `${stdout}\n${stderr}`.trim();
+    const match = /(\d+\.\d+\.\d+)/.exec(output);
+    const installed = match?.[1] ?? null;
+    if (!installed) {
+      checks.push({
+        name: "codex",
+        status: "warn",
+        detail: `Found ${config.codexBin} but could not parse a version: ${output.slice(0, 200)}`,
+      });
+    } else {
+      const [major, minor] = installed.split(".").map(Number);
+      const tested = major === 0 && minor === 172;
+      checks.push({
+        name: "codex",
+        status: tested ? "ok" : "warn",
+        detail: `codex-cli ${installed}${tested ? " (tested)" : " (codex-the-nerd is tested against 0.172.x; app-server protocol may drift)"}`,
+      });
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    checks.push({
+      name: "codex",
+      status: "error",
+      detail:
+        code === "ENOENT"
+          ? `Codex binary not found: ${config.codexBin}. Install Codex or set CODEX_NERD_CODEX_BIN.`
+          : `Could not run ${config.codexBin} --version: ${error instanceof Error ? error.message : String(error)}`,
+    });
+  }
+
+  try {
+    await fs.mkdir(config.stateDir, { recursive: true });
+    const probe = path.join(config.stateDir, `.doctor-${process.pid}`);
+    await fs.writeFile(probe, "ok", "utf8");
+    await fs.rm(probe, { force: true });
+    checks.push({ name: "state_dir", status: "ok", detail: config.stateDir });
+  } catch (error) {
+    checks.push({
+      name: "state_dir",
+      status: "warn",
+      detail: `State directory is not writable: ${error instanceof Error ? error.message : String(error)}`,
+    });
+  }
+
+  let manager: SessionManager | null = null;
+  try {
+    manager = new SessionManager({
+      config,
+      logger,
+      clientVersion: version,
+    });
+    const models = await manager.listModels();
+    const curated = new Set(MODEL_ROUTING.map((entry) => entry.id));
+    const present = new Set(models.models.map((model) => model.id));
+    const missing = [...curated].filter((id) => !present.has(id));
+    checks.push({
+      name: "codex_app_server",
+      status: "ok",
+      detail: `initialize + model/list succeeded; default model ${models.default_model}`,
+    });
+    checks.push({
+      name: "model_routing",
+      status: missing.length ? "warn" : "ok",
+      detail: missing.length
+        ? `Curated model ids missing from the live catalog: ${missing.join(", ")}. list_models will report routing_stale.`
+        : `Curated routing ids present: ${[...curated].join(", ")}`,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const authHint = /auth|login|401|unauthorized|account/i.test(message)
+      ? " Run `codex login` first."
+      : "";
+    checks.push({
+      name: "codex_app_server",
+      status: "error",
+      detail: `Could not initialize Codex app-server: ${message}.${authHint}`,
+    });
+  }
+
+  if (manager) {
+    const workspace = await manager.doctorWorkspace();
+    checks.push({
+      name: "workspace",
+      status: workspace.workspace ? (workspace.gitRoot ? "ok" : "warn") : "error",
+      detail: workspace.workspace
+        ? `${workspace.workspace}${workspace.gitRoot ? ` (git: ${workspace.gitRoot})` : " (not a git repository)"}${workspace.warnings.length ? ` — ${workspace.warnings.join("; ")}` : ""}`
+        : workspace.warnings.join("; ") || "No workspace could be resolved",
+    });
+    await manager.shutdown().catch(() => undefined);
+  }
+
+  return {
+    ok: checks.every((check) => check.status !== "error"),
+    version,
+    checks,
+  };
+}
+
+export function formatDoctorReport(report: DoctorReport): string {
+  const lines = [
+    `codex-the-nerd ${report.version} — environment check`,
+    "",
+    ...report.checks.map((check) => `${statusIcon(check.status)}  ${check.name}: ${check.detail}`),
+    "",
+    report.ok ? "Overall: OK" : "Overall: FAIL (fix the FAIL lines above)",
+  ];
+  return lines.join("\n");
+}

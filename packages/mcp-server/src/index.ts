@@ -1,0 +1,99 @@
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { loadConfig, createLogger, type Logger } from "@codex-the-nerd/core";
+import { formatDoctorReport, runDoctor } from "./doctor";
+import { createNerdServer } from "./server";
+import { VERSION } from "./version";
+
+const HELP = `codex-the-nerd ${VERSION} — Codex as a disciplined subagent MCP service
+
+Usage:
+  codex-the-nerd mcp            Run the MCP server over stdio (used by plugins)
+  codex-the-nerd doctor [--json] Check Codex, authentication, workspace, and model catalog
+  codex-the-nerd --version      Print the version
+  codex-the-nerd --help         Print this help
+
+Environment:
+  CODEX_NERD_CODEX_BIN          Codex executable (default: codex)
+  CODEX_NERD_WORKSPACE          Default workspace
+  CODEX_NERD_ALLOWED_ROOTS      Path-delimiter-separated allowed roots (or *)
+  CODEX_NERD_DEFAULT_MODEL      Default model id (default: gpt-6.2-sol)
+  CODEX_NERD_ALLOW_DANGER=1     Allow danger-full-access sessions
+  CODEX_NERD_LOG                error|warn|info|debug (default: warn)
+  CODEX_NERD_WAIT_MAX_SECONDS   Max wait_for_turn timeout (default: 300)
+`;
+
+async function runMcp(): Promise<void> {
+  const config = loadConfig();
+  const logger = createLogger({ level: config.logLevel, format: config.logFormat });
+  const { server, manager } = createNerdServer({ config, logger, version: VERSION });
+  const transport = new StdioServerTransport();
+
+  await server.connect(transport);
+  logger.info("codex-the-nerd MCP server ready", { version: VERSION });
+
+  let stopping = false;
+  const stop = async (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    logger.info("shutting down", { signal });
+    try {
+      await manager.shutdown();
+      await server.close();
+    } catch (error) {
+      logger.error("shutdown failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      process.exit(0);
+    }
+  };
+
+  process.on("SIGINT", () => void stop("SIGINT"));
+  process.on("SIGTERM", () => void stop("SIGTERM"));
+  process.stdin.on("end", () => void stop("stdin-end"));
+  process.stdin.on("close", () => void stop("stdin-close"));
+}
+
+async function runDoctorCli(json: boolean): Promise<void> {
+  const config = loadConfig();
+  const logger = createLogger({ level: "error" });
+  const report = await runDoctor(config, VERSION);
+  if (json) {
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } else {
+    process.stdout.write(`${formatDoctorReport(report)}\n`);
+  }
+  process.exitCode = report.ok ? 0 : 1;
+  void logger;
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const command = args[0];
+
+  if (!command || command === "--help" || command === "-h" || command === "help") {
+    process.stdout.write(HELP);
+    return;
+  }
+  if (command === "--version" || command === "-v" || command === "version") {
+    process.stdout.write(`${VERSION}\n`);
+    return;
+  }
+  if (command === "mcp") {
+    await runMcp();
+    return;
+  }
+  if (command === "doctor") {
+    await runDoctorCli(args.includes("--json"));
+    return;
+  }
+
+  process.stderr.write(`Unknown command: ${command}\n\n${HELP}`);
+  process.exitCode = 1;
+}
+
+main().catch((error: unknown) => {
+  const logger: Logger = createLogger({ level: "error" });
+  logger.error("fatal", { error: error instanceof Error ? error.message : String(error) });
+  process.exitCode = 1;
+});
