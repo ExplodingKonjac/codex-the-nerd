@@ -17,7 +17,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "gen:protocol": "rm -rf packages/core/src/protocol/generated && codex app-server generate-ts --out packages/core/src/protocol/generated",
+    "gen:protocol": "node scripts/gen-protocol.mjs",
     "check:versions": "node scripts/sync-version.mjs --check",
     "check:plugins": "node scripts/check-plugins.mjs",
     "check:models": "node scripts/check-models.mjs",
