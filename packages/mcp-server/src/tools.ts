@@ -32,7 +32,7 @@ const MODEL_FIELD = z
 const EFFORT_FIELD = z
   .enum(["low", "medium", "high", "xhigh", "max", "ultra"])
   .optional()
-  .describe("Codex reasoning effort. Defaults to the model/Codex default.");
+  .describe("Default reasoning effort for this session's turns. Per-task overrides are allowed.");
 
 const SANDBOX_FIELD = z
   .enum(["read-only", "workspace-write", "danger-full-access"])

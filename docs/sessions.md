@@ -16,6 +16,7 @@ A session is a Codex **thread**. It owns:
 
 - workspace (`cwd`), git root, model routing,
 - sandbox (`read-only` / `workspace-write` / `danger-full-access`),
+- default reasoning effort (inherited by turns unless overridden),
 - approvals (`auto_review` / `never`),
 - the nerd developer contract + optional preset/caller instructions,
 - title, preview, token usage, warnings, pending approval,

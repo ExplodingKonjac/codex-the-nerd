@@ -76,6 +76,7 @@ export interface SessionSnapshot {
   };
   sandbox: string;
   approvals: ApprovalMode;
+  reasoning_effort: string | null;
   status: SessionStatus;
   active_turn_id: string | null;
   title: string | null;
@@ -238,6 +239,7 @@ export interface ManagedSession {
   modelTier: string | null;
   sandbox: string;
   approvals: ApprovalMode;
+  defaultEffort: string | null;
   status: SessionStatus;
   activeTurnId: string | null;
   title: string | null;

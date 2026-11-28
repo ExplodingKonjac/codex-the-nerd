@@ -20,6 +20,7 @@ export function renderSession(snapshot: SessionSnapshot): string {
     ),
     line("Sandbox", snapshot.sandbox),
     line("Approvals", snapshot.approvals),
+    line("Default reasoning effort", snapshot.reasoning_effort),
     line("Status", snapshot.status),
     line("Active turn", snapshot.active_turn_id),
     line("Title", snapshot.title),

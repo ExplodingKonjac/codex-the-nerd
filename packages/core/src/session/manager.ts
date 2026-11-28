@@ -252,6 +252,7 @@ export class SessionManager {
       modelTier: routing?.tier ?? null,
       sandbox,
       approvals: effectiveApprovals,
+      defaultEffort: options.reasoningEffort ?? null,
       status: "idle",
       activeTurnId: null,
       title: thread.name ?? options.title ?? null,
@@ -448,6 +449,7 @@ export class SessionManager {
     }
 
     session.pendingApproval = null;
+    const effort = options.reasoningEffort ?? session.defaultEffort ?? undefined;
     const response = await this.client.startTurn({
       threadId: session.threadId,
       input,
@@ -455,7 +457,7 @@ export class SessionManager {
         ? { outputSchema: options.outputSchema as JsonValue }
         : {}),
       ...(model ? { model: model.id } : {}),
-      ...(options.reasoningEffort ? { effort: options.reasoningEffort as never } : {}),
+      ...(effort ? { effort: effort as never } : {}),
     });
     const turn = turnStateFromTurn(
       response.turn,
@@ -598,6 +600,7 @@ export class SessionManager {
       modelTier: routing?.tier ?? null,
       sandbox: session.sandbox,
       approvals: session.approvals,
+      defaultEffort: session.defaultEffort,
       status: "idle",
       activeTurnId: null,
       title: response.thread.name,
@@ -929,6 +932,7 @@ export class SessionManager {
       modelTier: routing?.tier ?? null,
       sandbox: "workspace-write",
       approvals: approvalPolicy === "never" ? "never" : "auto_review",
+      defaultEffort: null,
       status: mapThreadStatus(thread.status),
       activeTurnId: null,
       title: thread.name,
@@ -1150,6 +1154,7 @@ export class SessionManager {
       },
       sandbox: session.sandbox,
       approvals: session.approvals,
+      reasoning_effort: session.defaultEffort,
       status: session.status,
       active_turn_id: session.activeTurnId,
       title: session.title,

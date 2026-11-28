@@ -84,6 +84,18 @@ describe("SessionManager", () => {
     await manager.shutdown();
   });
 
+  it("applies a session default reasoning effort to turns", async () => {
+    const workspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(workspace, fake);
+    const session = await manager.startSession({ workspace, reasoningEffort: "low" });
+    expect(session.reasoning_effort).toBe("low");
+    await manager.sendTask(session.session_id, { task: "work" });
+    const turnStart = fake.calls.find((call) => call.method === "turn/start");
+    expect((turnStart?.params as { effort?: string }).effort).toBe("low");
+    await manager.shutdown();
+  });
+
   it("falls back to approvals=never when auto_review is unsupported", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();

@@ -28,7 +28,7 @@ Create a Codex thread in a workspace.
 | `workspace` | string? | Absolute, or relative to the MCP root. Defaults to the client root. |
 | `title` | string? | Human title, set with `thread/name/set`. |
 | `model` | string? | Exact id or `astra`/`sol`/`terra`. Default `gpt-6.2-sol`. |
-| `reasoning_effort` | enum? | `low` … `ultra` (model-dependent). |
+| `reasoning_effort` | enum? | Default for subsequent turns (`low` … `ultra`, model-dependent). |
 | `sandbox` | enum | `read-only`, `workspace-write` (default), `danger-full-access`. |
 | `approvals` | enum | `auto_review` (default) or `never`. |
 | `preset` | enum? | `implement`, `review`, `debug`, `test`, `verify`, `algorithm`. |
