@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { AppServerClient } from "../app-server/client";
@@ -1426,8 +1427,20 @@ export class SessionManager {
     }
     if (this.config.workspace) roots.push(this.config.workspace);
     roots.push(...this.config.allowedRoots.filter((root) => root !== "*"));
-    roots.push(process.cwd());
+    if (!isPluginRoot(process.cwd())) roots.push(process.cwd());
     return [...new Set(roots.filter(Boolean))];
+  }
+}
+
+function isPluginRoot(candidate: string): boolean {
+  try {
+    return (
+      existsSync(path.join(candidate, "plugin.json")) &&
+      (existsSync(path.join(candidate, "mcp.json")) ||
+        existsSync(path.join(candidate, "mcp_config.json")))
+    );
+  } catch {
+    return false;
   }
 }
 
