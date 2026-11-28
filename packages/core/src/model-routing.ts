@@ -89,10 +89,10 @@ export function modelRoutingTable(): string {
     (entry) =>
       `${entry.label} (${entry.id}) — ${
         entry.tier === "hard"
-          ? "hardest work; most capable and most expensive"
+          ? "hardest work, most expensive"
           : entry.tier === "general"
-            ? "general work and the default; most economic for its capability"
-            : "dummy/mechanical work; cheapest"
+            ? "most general work, most economic, the default"
+            : "dummy work, cheapest"
       }. ${entry.when}`,
   ).join("\n");
 }
@@ -106,7 +106,7 @@ export function modelRoutingFieldDescription(): string {
 export function modelRoutingInstructions(): string {
   return `Model routing is deliberate:
 - GPT 6.2 Astra (gpt-6.2-astra): hardest work, most expensive. Use only when Sol has failed or the task is clearly above general implementation.
-- GPT 6.2 Sol (gpt-6.2-sol): general work and the default, most economic for its capability. Use for implementation, review, debugging, tests.
-- GPT 6.1 Terra (gpt-6.1-terra): dummy/mechanical work, cheapest. Use for boilerplate, renames, formatting, simple scaffolding.
+- GPT 6.2 Sol (gpt-6.2-sol): most general work, most economic, the default. Use for implementation, review, debugging, tests.
+- GPT 6.1 Terra (gpt-6.1-terra): dummy work, cheapest. Use for boilerplate, renames, formatting, simple scaffolding.
 Pass \`model\` as an exact id or alias astra/sol/terra.`;
 }

@@ -29,8 +29,8 @@ The tool descriptions teach the agent to pick deliberately:
 | Model | Cost | Use for |
 | --- | --- | --- |
 | **GPT 6.2 Astra** (`gpt-6.2-astra`, alias `astra`) | Highest | Hardest work: subtle algorithms, concurrency, deep refactors, security-sensitive reviews. Escalate only when Sol fails or the task is clearly above general implementation. |
-| **GPT 6.2 Sol** (`gpt-6.2-sol`, alias `sol`) | Economical, default | General work: implementation from a precise plan, code review, debugging, tests, verification. |
-| **GPT 6.1 Terra** (`gpt-6.1-terra`, alias `terra`) | Cheapest | Dummy/mechanical work: boilerplate, renames, formatting, simple scaffolding. |
+| **GPT 6.2 Sol** (`gpt-6.2-sol`, alias `sol`) | Most economic, default | Most general work: implementation from a precise plan, code review, debugging, tests, verification. |
+| **GPT 6.1 Terra** (`gpt-6.1-terra`, alias `terra`) | Cheapest | Dummy work: boilerplate, renames, formatting, simple scaffolding. |
 
 `list_models` returns the live Codex catalog and marks these curated tiers; it reports `routing_stale` if a curated id disappears.
 

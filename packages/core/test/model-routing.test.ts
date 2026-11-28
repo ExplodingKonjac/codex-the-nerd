@@ -32,8 +32,8 @@ describe("model routing", () => {
   it("keeps the agent-facing descriptions authoritative", () => {
     const table = modelRoutingTable();
     expect(table).toContain("GPT 6.2 Astra (gpt-6.2-astra) — hardest work");
-    expect(table).toContain("GPT 6.2 Sol (gpt-6.2-sol) — general work");
-    expect(table).toContain("GPT 6.1 Terra (gpt-6.1-terra) — dummy/mechanical work");
+    expect(table).toContain("GPT 6.2 Sol (gpt-6.2-sol) — most general work");
+    expect(table).toContain("GPT 6.1 Terra (gpt-6.1-terra) — dummy work");
     expect(MODEL_ROUTING.map((entry) => entry.id)).toEqual([
       "gpt-6.2-astra",
       "gpt-6.2-sol",
