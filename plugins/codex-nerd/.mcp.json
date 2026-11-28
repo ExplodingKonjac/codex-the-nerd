@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "codex": {
+      "command": "npx",
+      "args": ["-y", "codex-the-nerd@0.1.0", "mcp"],
+      "env": {
+        "CODEX_NERD_LOG": "warn"
+      },
+      "timeout": 900000
+    }
+  }
+}
