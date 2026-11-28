@@ -28,12 +28,13 @@ const textFiles = [
   "packages/mcp-server/src/version.ts",
   "packages/opencode-plugin/src/version.ts",
   "plugins/codex-nerd/README.md",
+  "packages/mcp-server/README.md",
+  "packages/opencode-plugin/README.md",
   "README.md",
   "docs/getting-started.md",
 ];
 
-const pinPattern = /codex-the-nerd@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g;
-const expectedPin = `codex-the-nerd@${version}`;
+const pinPattern = /codex-the-nerd(?:-opencode)?@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g;
 const mismatches = [];
 
 function updateJson(relative) {
@@ -66,7 +67,11 @@ function updateText(relative) {
       `export const VERSION = "${version}";`,
     );
   } else {
-    next = original.replace(pinPattern, expectedPin);
+    next = original.replace(pinPattern, (match) =>
+      match.startsWith("codex-the-nerd-opencode@")
+        ? `codex-the-nerd-opencode@${version}`
+        : `codex-the-nerd@${version}`,
+    );
   }
   if (next !== original) {
     if (check) mismatches.push(relative);
