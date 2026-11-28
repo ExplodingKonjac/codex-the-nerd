@@ -1427,8 +1427,8 @@ export class SessionManager {
     }
     if (this.config.workspace) roots.push(this.config.workspace);
     roots.push(...this.config.allowedRoots.filter((root) => root !== "*"));
-    if (!isPluginRoot(process.cwd())) roots.push(process.cwd());
-    return [...new Set(roots.filter(Boolean))];
+    roots.push(process.cwd());
+    return [...new Set(roots.filter((root) => Boolean(root) && !isPluginRoot(root)))];
   }
 }
 
