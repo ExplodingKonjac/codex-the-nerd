@@ -782,7 +782,10 @@ export class SessionManager {
     routing_stale: boolean;
   }> {
     await this.ensureModels();
-    const models = this.models
+    const source = provider
+      ? (await this.client.listModels({ modelProvider: provider })).data
+      : this.models;
+    const models = source
       .filter((model) => !model.hidden)
       .map((model) => {
         const routing = routingForModelId(model.id);
@@ -805,15 +808,13 @@ export class SessionManager {
             : null,
         };
       });
-    const present = new Set(this.models.map((model) => model.id));
+    const present = new Set(source.map((model) => model.id));
     const routingStale = ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra"].some(
       (id) => !present.has(id),
     );
     return {
-      default_model: this.models.find((model) => model.isDefault)?.id ?? this.config.defaultModel,
-      models: provider
-        ? models.filter((model) => model.id.toLowerCase().includes(provider.toLowerCase()))
-        : models,
+      default_model: source.find((model) => model.isDefault)?.id ?? this.config.defaultModel,
+      models,
       routing_stale: routingStale,
     };
   }

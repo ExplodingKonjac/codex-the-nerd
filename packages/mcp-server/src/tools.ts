@@ -552,7 +552,9 @@ ${MODEL_ROUTING_BLOCK}`,
         provider: z
           .string()
           .optional()
-          .describe("Optional substring filter over model id/display name."),
+          .describe(
+            "Optional Codex model provider id; lists that provider's catalog instead of the default.",
+          ),
       },
       annotations: {
         readOnlyHint: true,
