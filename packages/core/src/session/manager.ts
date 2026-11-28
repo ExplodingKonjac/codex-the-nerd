@@ -910,6 +910,17 @@ export class SessionManager {
       modelId = response.model;
       approvalPolicy = response.approvalPolicy;
     } catch (resumeError) {
+      if (
+        resumeError instanceof NerdError &&
+        [
+          "codex_not_installed",
+          "codex_not_authenticated",
+          "codex_crashed",
+          "codex_unsupported",
+        ].includes(resumeError.code)
+      ) {
+        throw resumeError;
+      }
       try {
         const response = await this.client.readThread({ threadId, includeTurns: false });
         thread = response.thread;

@@ -75,8 +75,20 @@ export class JsonRpcConnection {
     this.child = child;
     this.closed = false;
 
+    child.stdin.on("error", (error) => {
+      this.options.logger.debug("codex app-server stdin error", { error: error.message });
+    });
+
     const lines = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
-    lines.on("line", (line) => this.handleLine(line));
+    lines.on("line", (line) => {
+      if (line.length > 32 * 1024 * 1024) {
+        this.options.logger.warn("ignoring oversized line from Codex app-server", {
+          bytes: line.length,
+        });
+        return;
+      }
+      this.handleLine(line);
+    });
 
     const stderrLines = readline.createInterface({ input: child.stderr, crlfDelay: Infinity });
     stderrLines.on("line", (line) => {

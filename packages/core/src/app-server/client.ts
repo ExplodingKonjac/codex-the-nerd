@@ -237,6 +237,12 @@ export class AppServerClient {
       if (error instanceof NerdError && error.code === "codex_rpc_error") {
         const message = error.message.toLowerCase();
         const rpcCode = (error.details as { code?: number } | undefined)?.code;
+        if (/unauthorized|not logged in|login|authentication|401/.test(message)) {
+          throw new NerdError("codex_not_authenticated", error.message, {
+            hint: "Run `codex login` (or fix the configured Codex provider credentials) and retry.",
+            details: error.details,
+          });
+        }
         if (message.includes("not found") || message.includes("-32601") || rpcCode === -32601) {
           throw new NerdError("codex_unsupported", error.message, {
             hint: "The installed Codex CLI does not support this app-server method. Upgrade Codex, or pin a supported 0.172.x build.",

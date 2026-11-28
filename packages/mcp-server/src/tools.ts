@@ -189,9 +189,9 @@ ${MODEL_ROUTING_BLOCK}`,
           ),
         preset: PRESET_ENUM.optional().describe("Emphasis preset for this assignment."),
         output_schema: z
-          .unknown()
+          .record(z.unknown())
           .optional()
-          .describe("Optional JSON Schema for the final assistant message."),
+          .describe("Optional JSON Schema object for the final assistant message."),
         model: MODEL_FIELD,
         reasoning_effort: EFFORT_FIELD,
         mode: z
