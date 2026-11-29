@@ -1,6 +1,6 @@
 {
   "name": "codex-the-nerd",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Codex as a disciplined subagent MCP service: hard, bounded, checkable work for Claude Code, Antigravity, and OpenCode.",
   "license": "Apache-2.0",
