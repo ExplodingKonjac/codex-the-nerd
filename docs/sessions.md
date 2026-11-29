@@ -1,96 +1,29 @@
-# Sessions and turns
+# Subagent lifecycle
 
-## Session lifecycle
+`spawn_subagent` creates a persistent Codex conversation, registers a public
+`subagent_id`, and starts its first task. Use `send_input` to continue the
+conversation, `wait_subagent` to read the latest result, and `wait_subagents`
+to poll multiple tasks together.
 
-```
-start_session ──► idle ── send_task ──► active ── turn/completed ──► idle
-                     ▲                    │
-                     │                    ├─ interrupt_turn ──► interrupted (idle)
-                     │                    └─ turn failed ──────► failed (idle)
-                     └──── fork_session (new id)
+The SQLite database at `CODEX_NERD_STATE_DIR/subagents.sqlite` stores the ID,
+Codex home, thread ID, canonical workspace, title, and creation time. The
+default directory is `$XDG_STATE_HOME/codex-the-nerd` or
+`~/.local/state/codex-the-nerd`. Codex stores conversation and command history.
+Keep both the database and Codex home to retain access after a restart.
 
-close_session: detach (resumable) | archive (hidden) | delete (requires confirm)
-```
+The process that started a running task controls steering and interruption.
+Other MCP processes sharing the state directory can list IDs and check saved
+status. After a restart, completed tasks are readable and their conversations
+can be continued. A missing Codex conversation is returned as `unavailable`.
 
-A session is a Codex **thread**. It owns:
+If Codex does not confirm a submission, wait on the same ID. The server checks
+whether a new task appeared before accepting more input. If a submission stays
+unconfirmed, restart the submitting MCP process and check the ID again.
 
-- workspace (`cwd`), git root, model routing,
-- sandbox (`read-only` / `workspace-write` / `danger-full-access`),
-- default reasoning effort (inherited by turns unless overridden),
-- approvals (`auto_review` / `never`),
-- title, preview, token usage, warnings, pending approval,
-- an in-memory map of recent turns.
+Waiting and cancelling a wait leave tasks running. Use `interrupt_subagent`
+to request interruption. When the MCP server shuts down, it attempts to
+interrupt active tasks before closing its Codex process. Parallel tasks that
+write should use separate worktrees.
 
-Sessions are persisted by Codex. After an MCP restart, `get_session`,
-`send_task`, etc. reattach with `thread/resume`. Any Codex app-server thread id
-in the workspace can be attached, not only ones this server created.
-
-## Turn lifecycle
-
-A turn is one assignment. `send_task` never blocks:
-
-- If no turn is active, it calls `turn/start` with `{ input, outputSchema?,
-  model?, effort? }`.
-- If a turn is active and `mode` is `auto` (default) or `steer`, it calls
-  `turn/steer` with `expectedTurnId`. A race where the turn just ended triggers
-  a metadata refresh and, in `auto` mode, a fresh turn. If the turn is still
-  active but not steerable, the call fails with `turn_conflict`.
-
-Turn statuses exposed to callers: `running`, `completed`, `failed`,
-`interrupted`, `cancelled` (wait cancelled or thread unloaded).
-
-## Waiting
-
-`wait_for_turn` is the only blocking tool.
-
-- Default 60 s, max 300 s (`CODEX_NERD_WAIT_DEFAULT_SECONDS`,
-  `CODEX_NERD_WAIT_MAX_SECONDS`). `0` is an immediate status check.
-- The manager checks the terminal-turn cache before and after registering a
-  waiter, so a completion that races the request is never lost.
-- On completion it hydrates missing item payloads with `thread/items/list`,
-  then extracts the final agent message, command evidence, and file changes.
-- On timeout it returns `state: "running"` and the latest observed step. The
-  turn keeps running; call again.
-- A host abort (MCP cancellation) returns `state: "cancelled"` without
-  interrupting the turn. Use `interrupt_turn` explicitly.
-- Progress notifications are emitted every 5 s when the client supplies a
-  progress token; this keeps host idle timeouts alive.
-
-## Result shape
-
-```json
-{
-  "session_id": "…",
-  "turn_id": "…",
-  "state": "completed",
-  "report": "Implemented slugify and added node:test coverage.\n…",
-  "structured": { "…": "only when output_schema was supplied" },
-  "evidence": [{ "command": "npm test", "exit_code": 0, "status": "completed" }],
-  "changed_files": ["src/add.ts"],
-  "usage": { "last": { "…": 0 }, "total": { "…": 0 } },
-  "warnings": [],
-  "next": "done"
-}
-```
-
-Evidence is derived from `commandExecution` items (command, cwd, status, exit
-code, duration, bounded output). File changes are derived from `fileChange`
-items. The server does not claim tests passed; it reports what Codex executed.
-
-## Stopping and branching
-
-- `interrupt_turn` calls `turn/interrupt`; wait for the terminal `interrupted`
-  status before sending a replacement task.
-- `fork_session` calls `thread/fork`, optionally through `last_turn_id` and with
-  an optional model. Forks are independent sessions.
-- `close_session` detaches (unsubscribe), archives, or deletes. Active turns are
-  interrupted first. Delete requires `confirm: true`.
-
-## Limits and cleanup
-
-- One active turn per session; concurrent sessions are allowed.
-- `CODEX_NERD_MAX_TURN_MINUTES` optionally interrupts a turn that runs too long.
-- Recent turns and the event ring buffer are bounded; Codex's on-disk
-  threads are the source of truth.
-- On SIGINT/SIGTERM/stdin close, active turns are interrupted best-effort and
-  the app-server child is closed. Threads remain resumable.
+See [the tool reference](tools.md) for input and response details and
+[the upgrade guide](migration-0.4.md) for registering older conversations.

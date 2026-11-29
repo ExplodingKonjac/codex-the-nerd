@@ -96,7 +96,17 @@ export class JsonRpcConnection {
       this.options.logger.debug("codex app-server stderr", { line: line.slice(0, 4000) });
     });
 
+    const release = () => {
+      if (this.child !== child) return false;
+      this.closed = true;
+      this.child = null;
+      lines.close();
+      stderrLines.close();
+      return true;
+    };
+
     child.on("error", (error) => {
+      if (!release()) return;
       this.options.logger.error("failed to spawn codex app-server", { error: error.message });
       this.failAll(
         new NerdError("codex_not_installed", `Could not start Codex: ${error.message}`, {
@@ -108,10 +118,7 @@ export class JsonRpcConnection {
     child.on("exit", (code, signal) => {
       this.options.logger.debug("codex app-server exited", { code, signal });
       const wasClosed = this.closed;
-      this.closed = true;
-      this.child = null;
-      lines.close();
-      stderrLines.close();
+      if (!release()) return;
       if (!wasClosed) {
         this.failAll(
           new NerdError(
@@ -196,7 +203,7 @@ export class JsonRpcConnection {
       timer.unref?.();
     });
     await Promise.race([exited, timeout]);
-    if (this.child) {
+    if (this.child === child) {
       child.kill("SIGKILL");
       this.child = null;
     }

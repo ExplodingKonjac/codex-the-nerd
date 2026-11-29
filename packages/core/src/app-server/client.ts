@@ -32,6 +32,7 @@ import type {
   TurnStartResponse,
   TurnSteerParams,
 } from "../protocol";
+import type { GetAccountResponse } from "../protocol/generated/v2/GetAccountResponse";
 import { JsonRpcConnection, type JsonRpcConnectionOptions, type SpawnFn } from "./connection";
 
 export interface AppServerClientOptions {
@@ -217,6 +218,10 @@ export class AppServerClient {
     return this.request<ModelListResponse>("model/list", params);
   }
 
+  async readAccount(): Promise<GetAccountResponse> {
+    return this.request<GetAccountResponse>("account/read", {});
+  }
+
   async rawRequest<TResult = unknown>(
     method: string,
     params: unknown,
@@ -243,7 +248,7 @@ export class AppServerClient {
             details: error.details,
           });
         }
-        if (message.includes("not found") || message.includes("-32601") || rpcCode === -32601) {
+        if (rpcCode === -32601) {
           throw new NerdError("codex_unsupported", error.message, {
             hint: "The installed Codex CLI does not support this app-server method. Upgrade Codex, or pin a supported 0.172.x build.",
             details: error.details,

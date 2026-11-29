@@ -5,8 +5,6 @@ description: Delegate a constrained algorithm or mathematical programming proble
 
 # Delegate an algorithm problem
 
-1. Call `start_session` in the workspace. Use **Astra** when the problem is genuinely hard (non-obvious reduction, tight constraints, correctness proof); use **Sol** for standard competitive-programming tasks.
-2. Call `send_task` with the full statement, input/output format, constraints, sample cases, and required deliverable (approach, code, complexity, proof sketch, edge-case validation).
-3. Call `wait_for_turn`. For long solutions, poll rather than interrupting; if the approach is wrong, interrupt and provide the counterexample or constraint it missed.
-4. Verify by compiling and running the samples, plus brute-force comparison on small random cases where possible. Check that the reported complexity actually matches the implementation.
-5. Treat the proof sketch as a claim: look for unproven assumptions and missing edge cases before accepting it.
+1. Call `spawn_subagent` with the workspace, full statement, input/output format, constraints, samples, and required deliverables. Choose **Astra** for genuinely hard problems and **Sol** for standard tasks.
+2. Call `wait_subagent` with the returned ID. If the approach needs correction, use `send_input` with the missing counterexample or constraint.
+3. Compile and run the samples, compare against brute force on small inputs where possible, and verify the reported complexity and proof.

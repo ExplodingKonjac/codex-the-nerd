@@ -10,8 +10,11 @@ const config = loadConfig({
 });
 
 const manager = {
-  async getSession() {
-    throw new NerdError("session_not_found", "No Codex session with id fake.");
+  async send() {
+    throw new NerdError(
+      "subagent_not_found",
+      "Subagent not found. Use list_subagents to find its ID.",
+    );
   },
 } as never;
 
@@ -26,7 +29,7 @@ afterEach(async () => {
 });
 
 describe("MCP server surface", () => {
-  it("lists the 12 tools with model routing and annotations", async () => {
+  it("lists exactly six tools with declared response schemas", async () => {
     const { server } = createNerdServer({ config, logger: silentLogger, manager });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -38,30 +41,22 @@ describe("MCP server surface", () => {
     const tools = await client.listTools();
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual(
       [
-        "start_session",
-        "send_task",
-        "wait_for_turn",
-        "get_session",
-        "list_sessions",
-        "interrupt_turn",
-        "fork_session",
-        "get_transcript",
-        "get_changes",
-        "review_changes",
-        "list_models",
-        "close_session",
+        "spawn_subagent",
+        "send_input",
+        "wait_subagent",
+        "wait_subagents",
+        "interrupt_subagent",
+        "list_subagents",
       ].sort(),
     );
 
-    const start = tools.tools.find((tool) => tool.name === "start_session");
-    expect(start?.description).toContain("GPT 6.2 Astra");
-    expect(start?.description).toContain("GPT 6.2 Sol");
-    expect(start?.description).toContain("GPT 6.1 Terra");
+    expect(tools.tools.every((tool) => tool.outputSchema?.type === "object")).toBe(true);
+    const start = tools.tools.find((tool) => tool.name === "spawn_subagent");
     expect(start?.annotations?.readOnlyHint).toBe(false);
     expect(start?.inputSchema.properties).not.toHaveProperty("preset");
     expect(start?.inputSchema.properties).not.toHaveProperty("instructions");
 
-    const wait = tools.tools.find((tool) => tool.name === "wait_for_turn");
+    const wait = tools.tools.find((tool) => tool.name === "wait_subagents");
     expect(wait?.annotations?.readOnlyHint).toBe(true);
   });
 
@@ -88,13 +83,13 @@ describe("MCP server surface", () => {
     client = new Client({ name: "test", version: "0.0.0" });
     await client.connect(clientTransport);
     const result = await client.callTool({
-      name: "get_session",
-      arguments: { session_id: "fake" },
+      name: "send_input",
+      arguments: { subagent_id: "fake", message: "continue" },
     });
     expect(result.isError).toBe(true);
     expect(result.content[0]).toMatchObject({ type: "text" });
     if (result.content[0]?.type === "text") {
-      expect(result.content[0].text).toContain("session_not_found");
+      expect(result.content[0].text).toContain("subagent_not_found");
     }
   });
 });

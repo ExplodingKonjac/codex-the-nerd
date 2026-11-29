@@ -242,13 +242,13 @@ var require_scope = __commonJS({
       }
     };
     exports.ValueScopeName = ValueScopeName;
-    var line2 = (0, code_1._)`\n`;
+    var line = (0, code_1._)`\n`;
     var ValueScope = class extends Scope {
       constructor(opts) {
         super(opts);
         this._values = {};
         this._scope = opts.scope;
-        this.opts = { ...opts, _n: opts.lines ? line2 : code_1.nil };
+        this.opts = { ...opts, _n: opts.lines ? line : code_1.nil };
       }
       get() {
         return this._scope;
@@ -1921,10 +1921,10 @@ var require_keyword = __commonJS({
       if (def.async && !schemaEnv.$async)
         throw new Error("async keyword in sync schema");
     }
-    function useKeyword(gen, keyword, result) {
-      if (result === void 0)
+    function useKeyword(gen, keyword, result2) {
+      if (result2 === void 0)
         throw new Error(`keyword "${keyword}" failed to compile`);
-      return gen.scopeValue("keyword", typeof result == "function" ? { ref: result } : { ref: result, code: (0, codegen_1.stringify)(result) });
+      return gen.scopeValue("keyword", typeof result2 == "function" ? { ref: result2 } : { ref: result2, code: (0, codegen_1.stringify)(result2) });
     }
     function validSchemaType(schema, schemaType, allowUndefined = false) {
       return !schemaType.length || schemaType.some((st) => st === "array" ? Array.isArray(schema) : st === "object" ? schema && typeof schema == "object" && !Array.isArray(schema) : typeof schema == st || allowUndefined && typeof schema == "undefined");
@@ -2231,10 +2231,10 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id = "", normalize) {
+    function getFullPath(resolver, id2 = "", normalize) {
       if (normalize !== false)
-        id = normalizeId(id);
-      const p = resolver.parse(id);
+        id2 = normalizeId(id2);
+      const p = resolver.parse(id2);
       return _getFullPath(resolver, p);
     }
     exports.getFullPath = getFullPath;
@@ -2244,13 +2244,13 @@ var require_resolve = __commonJS({
     }
     exports._getFullPath = _getFullPath;
     var TRAILING_SLASH_HASH = /#\/?$/;
-    function normalizeId(id) {
-      return id ? id.replace(TRAILING_SLASH_HASH, "") : "";
+    function normalizeId(id2) {
+      return id2 ? id2.replace(TRAILING_SLASH_HASH, "") : "";
     }
     exports.normalizeId = normalizeId;
-    function resolveUrl(resolver, baseId, id) {
-      id = normalizeId(id);
-      return resolver.resolve(baseId, id);
+    function resolveUrl(resolver, baseId, id2) {
+      id2 = normalizeId(id2);
+      return resolver.resolve(baseId, id2);
     }
     exports.resolveUrl = resolveUrl;
     var ANCHOR = /^[a-z_][-a-z0-9._]*$/i;
@@ -3020,8 +3020,8 @@ var require_compile = __commonJS({
       if (Object.keys(root.schema).length > 0 && refPath === baseId) {
         return getJsonPointer.call(this, p, root);
       }
-      const id = (0, resolve_1.normalizeId)(refPath);
-      const schOrRef = this.refs[id] || this.schemas[id];
+      const id2 = (0, resolve_1.normalizeId)(refPath);
+      const schOrRef = this.refs[id2] || this.schemas[id2];
       if (typeof schOrRef == "string") {
         const sch = resolveSchema.call(this, root, schOrRef);
         if (typeof (sch === null || sch === void 0 ? void 0 : sch.schema) !== "object")
@@ -3032,7 +3032,7 @@ var require_compile = __commonJS({
         return;
       if (!schOrRef.validate)
         compileSchema.call(this, schOrRef);
-      if (id === (0, resolve_1.normalizeId)(ref)) {
+      if (id2 === (0, resolve_1.normalizeId)(ref)) {
         const { schema } = schOrRef;
         const { schemaId } = this.opts;
         const schId = schema[schemaId];
@@ -3258,8 +3258,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path6) {
-      let input = path6;
+    function removeDotSegments(path7) {
+      let input = path7;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3333,11 +3333,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path6) {
-      if (path6 === "" || path6[0] === "/") {
-        return removeDotSegments(path6);
+    function removeDotSegmentsRelative(path7) {
+      if (path7 === "" || path7[0] === "/") {
+        return removeDotSegments(path7);
       }
-      const segments = path6.split("/");
+      const segments = path7.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3700,8 +3700,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path6 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path6 && path6 !== "/" ? path6 : void 0;
+        const path7 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path7 && path7 !== "/" ? path7 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -4515,15 +4515,15 @@ var require_core = __commonJS({
             this.addSchema(sch, void 0, _meta, _validateSchema);
           return this;
         }
-        let id;
+        let id2;
         if (typeof schema === "object") {
           const { schemaId } = this.opts;
-          id = schema[schemaId];
-          if (id !== void 0 && typeof id != "string") {
+          id2 = schema[schemaId];
+          if (id2 !== void 0 && typeof id2 != "string") {
             throw new Error(`schema ${schemaId} must be string`);
           }
         }
-        key = (0, resolve_1.normalizeId)(key || id);
+        key = (0, resolve_1.normalizeId)(key || id2);
         this._checkUnique(key);
         this.schemas[key] = this._addSchema(schema, _meta, key, _validateSchema, true);
         return this;
@@ -4602,11 +4602,11 @@ var require_core = __commonJS({
           case "object": {
             const cacheKey = schemaKeyRef;
             this._cache.delete(cacheKey);
-            let id = schemaKeyRef[this.opts.schemaId];
-            if (id) {
-              id = (0, resolve_1.normalizeId)(id);
-              delete this.schemas[id];
-              delete this.refs[id];
+            let id2 = schemaKeyRef[this.opts.schemaId];
+            if (id2) {
+              id2 = (0, resolve_1.normalizeId)(id2);
+              delete this.schemas[id2];
+              delete this.refs[id2];
             }
             return this;
           }
@@ -4713,10 +4713,10 @@ var require_core = __commonJS({
         }
       }
       _addSchema(schema, meta, baseId, validateSchema = this.opts.validateSchema, addSchema = this.opts.addUsedSchema) {
-        let id;
+        let id2;
         const { schemaId } = this.opts;
         if (typeof schema == "object") {
-          id = schema[schemaId];
+          id2 = schema[schemaId];
         } else {
           if (this.opts.jtd)
             throw new Error("schema must be object");
@@ -4726,7 +4726,7 @@ var require_core = __commonJS({
         let sch = this._cache.get(schema);
         if (sch !== void 0)
           return sch;
-        baseId = (0, resolve_1.normalizeId)(id || baseId);
+        baseId = (0, resolve_1.normalizeId)(id2 || baseId);
         const localRefs = resolve_1.getSchemaRefs.call(this, schema, baseId);
         sch = new compile_1.SchemaEnv({ schema, schemaId, meta, baseId, localRefs });
         this._cache.set(sch.schema, sch);
@@ -4739,9 +4739,9 @@ var require_core = __commonJS({
           this.validateSchema(schema, true);
         return sch;
       }
-      _checkUnique(id) {
-        if (this.schemas[id] || this.refs[id]) {
-          throw new Error(`schema with key or id "${id}" already exists`);
+      _checkUnique(id2) {
+        if (this.schemas[id2] || this.refs[id2]) {
+          throw new Error(`schema with key or id "${id2}" already exists`);
         }
       }
       _compileSchemaEnv(sch) {
@@ -7238,12 +7238,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs4, exportName) {
+    function addFormats(ajv, list, fs5, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs4[f]);
+        ajv.addFormat(f, fs5[f]);
     }
     module.exports = exports = formatsPlugin;
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -7285,8 +7285,8 @@ function asNerdError(error2) {
 }
 
 // packages/core/src/app-server/connection.ts
-import { spawn } from "child_process";
-import readline from "readline";
+import { spawn } from "node:child_process";
+import readline from "node:readline";
 var defaultSpawn = ({ command, args, env, cwd }) => spawn(command, args, {
   env,
   cwd,
@@ -7322,21 +7322,30 @@ var JsonRpcConnection = class {
       this.options.logger.debug("codex app-server stdin error", { error: error2.message });
     });
     const lines = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
-    lines.on("line", (line2) => {
-      if (line2.length > 32 * 1024 * 1024) {
+    lines.on("line", (line) => {
+      if (line.length > 32 * 1024 * 1024) {
         this.options.logger.warn("ignoring oversized line from Codex app-server", {
-          bytes: line2.length
+          bytes: line.length
         });
         return;
       }
-      this.handleLine(line2);
+      this.handleLine(line);
     });
     const stderrLines = readline.createInterface({ input: child.stderr, crlfDelay: Infinity });
-    stderrLines.on("line", (line2) => {
-      if (!line2.trim()) return;
-      this.options.logger.debug("codex app-server stderr", { line: line2.slice(0, 4e3) });
+    stderrLines.on("line", (line) => {
+      if (!line.trim()) return;
+      this.options.logger.debug("codex app-server stderr", { line: line.slice(0, 4e3) });
     });
+    const release = () => {
+      if (this.child !== child) return false;
+      this.closed = true;
+      this.child = null;
+      lines.close();
+      stderrLines.close();
+      return true;
+    };
     child.on("error", (error2) => {
+      if (!release()) return;
       this.options.logger.error("failed to spawn codex app-server", { error: error2.message });
       this.failAll(
         new NerdError("codex_not_installed", `Could not start Codex: ${error2.message}`, {
@@ -7347,10 +7356,7 @@ var JsonRpcConnection = class {
     child.on("exit", (code, signal) => {
       this.options.logger.debug("codex app-server exited", { code, signal });
       const wasClosed = this.closed;
-      this.closed = true;
-      this.child = null;
-      lines.close();
-      stderrLines.close();
+      if (!release()) return;
       if (!wasClosed) {
         this.failAll(
           new NerdError(
@@ -7385,11 +7391,11 @@ var JsonRpcConnection = class {
         })
       );
     }
-    const id = this.nextId++;
+    const id2 = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = timeoutMs === 0 ? void 0 : setTimeout(
         () => {
-          this.pending.delete(id);
+          this.pending.delete(id2);
           reject(
             new NerdError("timeout", `Codex request timed out: ${method}`, {
               details: {
@@ -7402,13 +7408,13 @@ var JsonRpcConnection = class {
         timeoutMs ?? this.options.defaultTimeoutMs ?? 3e4
       );
       if (timer) timer.unref?.();
-      this.pending.set(id, {
+      this.pending.set(id2, {
         resolve: (value) => resolve(value),
         reject,
         timer,
         method
       });
-      this.write({ jsonrpc: "2.0", id, method, params });
+      this.write({ jsonrpc: "2.0", id: id2, method, params });
     });
   }
   async close(graceMs = 1500) {
@@ -7426,7 +7432,7 @@ var JsonRpcConnection = class {
       timer.unref?.();
     });
     await Promise.race([exited, timeout]);
-    if (this.child) {
+    if (this.child === child) {
       child.kill("SIGKILL");
       this.child = null;
     }
@@ -7443,8 +7449,8 @@ var JsonRpcConnection = class {
       });
     }
   }
-  handleLine(line2) {
-    const trimmed = line2.trim();
+  handleLine(line) {
+    const trimmed = line.trim();
     if (!trimmed) return;
     let message;
     try {
@@ -7472,10 +7478,10 @@ var JsonRpcConnection = class {
     }
   }
   handleResponse(message) {
-    const id = message.id;
-    const pending = this.pending.get(id);
+    const id2 = message.id;
+    const pending = this.pending.get(id2);
     if (!pending) return;
-    this.pending.delete(id);
+    this.pending.delete(id2);
     if (pending.timer) clearTimeout(pending.timer);
     if (message.error) {
       const error2 = message.error;
@@ -7503,8 +7509,8 @@ var JsonRpcConnection = class {
       });
       return;
     }
-    void handler(request).then((result) => {
-      this.write({ jsonrpc: "2.0", id: request.id, result: result ?? {} });
+    void handler(request).then((result2) => {
+      this.write({ jsonrpc: "2.0", id: request.id, result: result2 ?? {} });
     }).catch((error2) => {
       const nerdError = error2 instanceof NerdError ? error2 : null;
       this.write({
@@ -7519,10 +7525,10 @@ var JsonRpcConnection = class {
     });
   }
   failAll(error2) {
-    for (const [id, pending] of this.pending) {
+    for (const [id2, pending] of this.pending) {
       if (pending.timer) clearTimeout(pending.timer);
       pending.reject(error2);
-      this.pending.delete(id);
+      this.pending.delete(id2);
     }
   }
 };
@@ -7665,6 +7671,9 @@ var AppServerClient = class {
   async listModels(params = {}) {
     return this.request("model/list", params);
   }
+  async readAccount() {
+    return this.request("account/read", {});
+  }
   async rawRequest(method, params, timeoutMs) {
     return this.request(method, params, timeoutMs);
   }
@@ -7682,7 +7691,7 @@ var AppServerClient = class {
             details: error2.details
           });
         }
-        if (message.includes("not found") || message.includes("-32601") || rpcCode === -32601) {
+        if (rpcCode === -32601) {
           throw new NerdError("codex_unsupported", error2.message, {
             hint: "The installed Codex CLI does not support this app-server method. Upgrade Codex, or pin a supported 0.172.x build.",
             details: error2.details
@@ -7695,8 +7704,8 @@ var AppServerClient = class {
 };
 
 // packages/core/src/config.ts
-import os from "os";
-import path from "path";
+import os from "node:os";
+import path from "node:path";
 
 // packages/core/src/model-routing.ts
 var DEFAULT_MODEL_ID = "gpt-6.2-sol";
@@ -7749,16 +7758,6 @@ function resolveModel(input) {
 }
 function routingForModelId(modelId) {
   return BY_ID.get(modelId) ?? null;
-}
-function modelRoutingTable() {
-  return MODEL_ROUTING.map(
-    (entry) => `${entry.label} (${entry.id}) \u2014 ${entry.tier === "hard" ? "hardest work, most expensive" : entry.tier === "general" ? "most general work, most economic, the default" : "dummy work, cheapest"}. ${entry.when}`
-  ).join("\n");
-}
-function modelRoutingFieldDescription() {
-  return `Codex model id or tier alias (astra | sol | terra). ${MODEL_ROUTING.map(
-    (entry) => `${entry.alias}=${entry.id} (${entry.tier}: ${entry.when.split(".")[0]})`
-  ).join("; ")}. Default: ${DEFAULT_MODEL_ID}.`;
 }
 function modelRoutingInstructions() {
   return `Model routing is deliberate:
@@ -7877,20 +7876,20 @@ function stringify(value) {
 function createLogger(options = {}) {
   const level = options.level ?? "warn";
   const format = options.format ?? "text";
-  const sink = options.sink ?? ((line2) => process.stderr.write(`${line2}
+  const sink = options.sink ?? ((line) => process.stderr.write(`${line}
 `));
   const threshold = LEVELS[level];
   const make = (base) => {
     const emit = (entryLevel, message, context) => {
       if (LEVELS[entryLevel] > threshold) return;
       const merged = redact({ ...base, ...context });
-      const line2 = format === "json" ? JSON.stringify({
+      const line = format === "json" ? JSON.stringify({
         ts: (/* @__PURE__ */ new Date()).toISOString(),
         level: entryLevel,
         message,
         ...merged
       }) : formatText(entryLevel, message, merged);
-      sink(line2);
+      sink(line);
     };
     return {
       error: (message, context) => emit("error", message, context),
@@ -7925,18 +7924,17 @@ function buildTaskPrompt(options) {
 var SERVER_INSTRUCTIONS = `codex-the-nerd gives you a Codex subagent for hard, bounded tasks: implementing a precise plan, fixing a reproducible bug, reviewing a diff, writing tests, solving a constrained algorithm, or verifying a change.
 
 Workflow:
-1. start_session once per task stream, in the project workspace.
-2. send_task with the goal, acceptance criteria, constraints, and the evidence you expect. It returns a turn id immediately.
-3. wait_for_turn (60s default). If it returns running, inspect the intermediate progress and call it again; do not assume success.
-4. Inspect the report, evidence, and changes. Treat the subagent's claims as claims: re-run verification before you rely on them.
-5. interrupt_turn for a wrong direction; fork_session for parallel alternatives; close_session when done.
+1. Call spawn_subagent with the goal, acceptance criteria, constraints, and evidence you expect. Use read-only access for review and verification.
+2. Keep the returned subagent_id. Call wait_subagent for the report or wait_subagents to poll several tasks together.
+3. Inspect the report and command evidence. Verify claims yourself and check the workspace diff.
+4. Use send_input to continue a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
 
 ${modelRoutingInstructions()}
 
 Delegate work that has clear inputs, constraints, and a checkable definition of done. Keep goal-setting, product and design judgment, open-ended research, and undecided irreversible actions for yourself.`;
 
 // packages/core/src/session/items.ts
-import path2 from "path";
+import path2 from "node:path";
 var LIMITS = {
   report: 12e3,
   itemText: 2e3,
@@ -7959,8 +7957,8 @@ function isoFromMs(value) {
 function isoFromSeconds(value) {
   return typeof value === "number" && Number.isFinite(value) ? new Date(value * 1e3).toISOString() : null;
 }
-function mapTurnStatus(status) {
-  switch (status) {
+function mapTurnStatus(status3) {
+  switch (status3) {
     case "completed":
       return "completed";
     case "failed":
@@ -8000,11 +7998,16 @@ function itemTimestamp(item, key) {
 }
 function extractReport(turn, fallbackItems) {
   const items = turn?.items?.length ? turn.items : fallbackItems ?? [];
+  let fallback = null;
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index];
-    if (item?.type === "agentMessage" && item.text.trim()) return item.text;
+    if (item?.type === "exitedReviewMode" && item.review.trim()) return item.review;
+    if (item?.type === "agentMessage" && item.text.trim()) {
+      if (item.phase === "final_answer") return item.text;
+      fallback ??= item.text;
+    }
   }
-  return null;
+  return fallback;
 }
 function extractEvidence(turn, fallbackItems) {
   const items = turn?.items?.length ? turn.items : fallbackItems ?? [];
@@ -8022,22 +8025,22 @@ function extractEvidence(turn, fallbackItems) {
   }
   return evidence;
 }
-function workspaceRelativePath(candidate, workspace) {
-  if (!workspace || !path2.isAbsolute(candidate)) return candidate;
-  const root = path2.resolve(workspace);
+function workspaceRelativePath(candidate, workspace2) {
+  if (!workspace2 || !path2.isAbsolute(candidate)) return candidate;
+  const root = path2.resolve(workspace2);
   const absolute = path2.resolve(candidate);
   if (absolute === root) return ".";
   if (absolute.startsWith(`${root}${path2.sep}`)) return path2.relative(root, absolute);
   return candidate;
 }
-function extractFileChanges(turn, fallbackItems, workspace) {
+function extractFileChanges(turn, fallbackItems, workspace2) {
   const items = turn?.items?.length ? turn.items : fallbackItems ?? [];
   const changes = [];
   for (const item of items) {
     if (item.type !== "fileChange") continue;
     for (const change of item.changes) {
       changes.push({
-        path: workspaceRelativePath(change.path, workspace),
+        path: workspaceRelativePath(change.path, workspace2),
         kind: patchKindLabel(change.kind),
         ...change.diff ? { diff_preview: shorten(change.diff, LIMITS.diff) } : {}
       });
@@ -8068,9 +8071,9 @@ function turnStateFromTurn(turn, existing) {
     warnings: existing?.warnings ?? []
   };
 }
-function createTurnState(id, outputSchema) {
+function createTurnState(id2, outputSchema) {
   return {
-    id,
+    id: id2,
     status: "inProgress",
     startedAt: Date.now(),
     completedAt: null,
@@ -8110,6 +8113,8 @@ function normalizeItem(item, options) {
         role: "assistant",
         text: shorten(item.text, LIMITS.itemText)
       };
+    case "exitedReviewMode":
+      return { ...base, type: "review_result", text: shorten(item.review, LIMITS.itemText) };
     case "commandExecution":
       return {
         ...base,
@@ -8182,14 +8187,14 @@ function parseStructured(text) {
 }
 
 // packages/core/src/session/manager.ts
-import { existsSync } from "fs";
-import fs2 from "fs/promises";
-import path4 from "path";
+import { existsSync } from "node:fs";
+import fs2 from "node:fs/promises";
+import path4 from "node:path";
 
 // packages/core/src/workspace.ts
-import fs from "fs/promises";
-import os2 from "os";
-import path3 from "path";
+import fs from "node:fs/promises";
+import os2 from "node:os";
+import path3 from "node:path";
 function hasGitSegment(candidate) {
   return candidate.split(path3.sep).includes(".git");
 }
@@ -8289,6 +8294,7 @@ var SessionManager = class {
   now;
   sessions = /* @__PURE__ */ new Map();
   waiters = /* @__PURE__ */ new Map();
+  activity = /* @__PURE__ */ new Set();
   models = [];
   modelsFetchedAt = 0;
   modelWarnings = [];
@@ -8315,25 +8321,101 @@ var SessionManager = class {
     this.client.onServerRequest((request) => this.handleServerRequest(request));
     this.client.onExit(({ code, signal }) => {
       this.crashedAt = this.now();
-      for (const session of this.sessions.values()) {
-        session.warnings.push(
-          `Codex app-server exited (code ${code ?? "null"}, signal ${signal ?? "null"}); session state may be stale.`
-        );
-        session.activeTurnId = null;
-        session.status = "systemError";
-        if (session.turnTimer) {
-          clearTimeout(session.turnTimer);
-          session.turnTimer = void 0;
-        }
-      }
+      if (!this.shuttingDown) this.logger.warn("Codex app-server exited", { code, signal });
+      for (const session of this.sessions.values()) clearTimeout(session.turnTimer);
+      this.sessions.clear();
       for (const waiters of this.waiters.values()) {
         for (const waiter of waiters) waiter.resolve("cancelled");
       }
+      for (const listener of this.activity) listener();
     });
+  }
+  async taskWorkspace(requested, requireGit = this.config.requireGit) {
+    const roots = await this.workspaceRoots();
+    if (requested || this.config.workspace || !roots.length) {
+      return (await resolveWorkspace({ roots, requireGit, ...requested ? { requested } : {} })).path;
+    }
+    let lastError;
+    for (const root of roots) {
+      try {
+        return (await resolveWorkspace({ roots: [root], requireGit })).path;
+      } catch (error2) {
+        lastError = error2;
+      }
+    }
+    throw lastError;
+  }
+  async checkAccount() {
+    const account = await this.client.readAccount();
+    return Boolean(account.account) || !account.requiresOpenaiAuth;
+  }
+  async legacyThreads(cursor) {
+    return this.client.listThreads({
+      ...cursor ? { cursor } : {},
+      sourceKinds: ["appServer"],
+      modelProviders: [],
+      archived: false,
+      limit: 100
+    });
+  }
+  onTaskActivity(listener) {
+    this.activity.add(listener);
+    return () => {
+      this.activity.delete(listener);
+    };
+  }
+  async latestTask(threadId, refresh = false) {
+    const session = this.sessions.get(threadId);
+    let turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : void 0;
+    if ((!turn || refresh) && !(session && !session.lastTurnId && !refresh)) {
+      let history;
+      try {
+        history = await this.client.listTurns({
+          threadId,
+          limit: 1,
+          sortDirection: "desc",
+          itemsView: "summary"
+        });
+      } catch (error2) {
+        if (session && isMissingThread(error2))
+          history = { data: [], nextCursor: null, backwardsCursor: null };
+        else if (isMissingThread(error2))
+          throw new NerdError("session_not_found", "The saved Codex thread is unavailable.");
+        else throw error2;
+      }
+      const latest = history.data[0];
+      if (latest) {
+        const existing = session?.turns.get(latest.id);
+        turn = existing && existing.status !== "inProgress" && latest.status === "inProgress" ? existing : turnStateFromTurn(latest, existing);
+      }
+    }
+    if (!turn) return null;
+    return {
+      id: turn.id,
+      state: mapTurnStatus(turn.status),
+      progress: turn.lastStep
+    };
+  }
+  async taskReport(threadId, turnId, workspace2) {
+    let turn = this.sessions.get(threadId)?.turns.get(turnId);
+    if (!turn) {
+      const page = await this.client.listTurns({
+        threadId,
+        limit: 100,
+        sortDirection: "desc",
+        itemsView: "summary"
+      });
+      const match = page.data.find((candidate) => candidate.id === turnId);
+      if (!match)
+        throw new NerdError("turn_not_found", "The task is no longer in the recent history.");
+      turn = turnStateFromTurn(match);
+    }
+    await this.hydrateTurn(threadId, turn);
+    return this.buildTurnSnapshot(turn, workspace2);
   }
   async startSession(options = {}) {
     const roots = await this.workspaceRoots();
-    const workspace = await resolveWorkspace({
+    const workspace2 = await resolveWorkspace({
       ...options.workspace ? { requested: options.workspace } : {},
       roots,
       requireGit: this.config.requireGit
@@ -8349,14 +8431,14 @@ var SessionManager = class {
       );
     }
     const model = resolveModel(options.model ?? this.config.defaultModel);
-    const warnings = [...workspace.warnings];
+    const warnings = [...workspace2.warnings];
     if (model.warning) warnings.push(model.warning);
     if (sandbox === "read-only") {
       warnings.push("Session is read-only; Codex cannot modify files.");
     }
     const approvals = options.approvals ?? "auto_review";
     let response = await this.startThreadAttempt({
-      workspace: workspace.path,
+      workspace: workspace2.path,
       modelId: model.id,
       sandbox,
       approvals,
@@ -8369,7 +8451,7 @@ var SessionManager = class {
       );
       effectiveApprovals = "never";
       response = await this.startThreadAttempt({
-        workspace: workspace.path,
+        workspace: workspace2.path,
         modelId: model.id,
         sandbox,
         approvals: "never",
@@ -8388,7 +8470,6 @@ var SessionManager = class {
         );
       }
     }
-    await this.ensureModels().catch(() => void 0);
     const routing = model.routing ?? routingForModelId(response.model);
     if (!routing) {
       warnings.push(
@@ -8398,7 +8479,7 @@ var SessionManager = class {
     const session = {
       threadId: thread.id,
       workspace: thread.cwd,
-      gitRoot: workspace.gitRoot,
+      gitRoot: workspace2.gitRoot,
       modelId: response.model,
       modelLabel: routing?.label ?? null,
       modelTier: routing?.tier ?? null,
@@ -8461,12 +8542,12 @@ var SessionManager = class {
     const roots = await this.workspaceRoots();
     let cwd;
     try {
-      const workspace = await resolveWorkspace({
+      const workspace2 = await resolveWorkspace({
         ...options.workspace ? { requested: options.workspace } : {},
         roots,
         requireGit: false
       });
-      cwd = workspace.path;
+      cwd = workspace2.path;
     } catch (error2) {
       if (options.workspace) throw error2;
     }
@@ -8531,31 +8612,34 @@ var SessionManager = class {
     };
   }
   async sendTask(threadId, options) {
-    const session = await this.ensureSession(threadId);
+    const session = await this.ensureSession(threadId, options.access);
     const model = options.model ? resolveModel(options.model) : null;
     if (model?.warning) session.warnings.push(model.warning);
     const input = await this.buildInput(session, options);
     let steerError = null;
+    if (options.mode === "new" && session.activeTurnId) {
+      throw new NerdError("turn_conflict", "A task is already running.");
+    }
+    if (options.mode === "steer" && !session.activeTurnId) {
+      throw new NerdError("turn_conflict", "There is no running task to steer.");
+    }
     if (session.activeTurnId) {
       if ((options.mode ?? "auto") === "steer") {
+        const turnId = session.activeTurnId;
         try {
           await this.client.steerTurn({
             threadId: session.threadId,
-            expectedTurnId: session.activeTurnId,
+            expectedTurnId: turnId,
             input
           });
           session.updatedAt = this.now();
-          const turn2 = session.turns.get(session.activeTurnId);
+          const turn2 = session.turns.get(turnId);
           if (turn2) turn2.lastStep = "Steering the active turn";
-          return { session_id: session.threadId, turn_id: session.activeTurnId, state: "steered" };
+          return { session_id: session.threadId, turn_id: turnId, state: "steered" };
         } catch (error2) {
           steerError = error2 instanceof NerdError ? error2 : new NerdError("internal", String(error2));
           await this.refreshThread(session).catch(() => void 0);
-          if (session.activeTurnId && steerError.message.toLowerCase().includes("active turn")) {
-            throw new NerdError("turn_conflict", steerError.message, {
-              hint: "The active turn changed; call get_session and retry."
-            });
-          }
+          throw steerError;
         }
       } else {
         try {
@@ -8588,16 +8672,18 @@ var SessionManager = class {
       ...model ? { model: model.id } : {},
       ...effort ? { effort } : {}
     });
-    const turn = turnStateFromTurn(
+    const existingTurn = session.turns.get(response.turn.id);
+    const turn = existingTurn && existingTurn.status !== "inProgress" ? existingTurn : turnStateFromTurn(
       response.turn,
-      createTurnState(response.turn.id, options.outputSchema)
+      existingTurn ?? createTurnState(response.turn.id, options.outputSchema)
     );
     session.turns.set(turn.id, turn);
-    session.activeTurnId = turn.id;
+    session.activeTurnId = turn.status === "inProgress" ? turn.id : null;
     session.lastTurnId = turn.id;
     session.updatedAt = this.now();
     this.crashedAt = null;
-    this.armTurnTimer(session, turn.id);
+    if (session.activeTurnId) this.armTurnTimer(session, turn.id);
+    for (const listener of this.activity) listener(session.threadId);
     this.logger.info("turn started", {
       sessionId: session.threadId,
       turnId: turn.id,
@@ -8896,7 +8982,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     });
     const present = new Set(source.map((model) => model.id));
     const routingStale = ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra"].some(
-      (id) => !present.has(id)
+      (id2) => !present.has(id2)
     );
     return {
       default_model: source.find((model) => model.isDefault)?.id ?? this.config.defaultModel,
@@ -8939,7 +9025,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     }
     await this.client.close().catch(() => void 0);
   }
-  async ensureSession(threadId) {
+  async ensureSession(threadId, access) {
     const existing = this.sessions.get(threadId);
     if (existing) return existing;
     if (!threadId?.trim()) {
@@ -8948,12 +9034,26 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     let thread;
     let modelId;
     let approvalPolicy = null;
+    let sandbox = "unknown";
+    let defaultEffort = null;
     try {
-      const response = await this.client.resumeThread({ threadId, excludeTurns: true });
+      const response = await this.client.resumeThread({
+        threadId,
+        excludeTurns: true,
+        ...access ? { sandbox: access } : {}
+      });
       thread = response.thread;
       modelId = response.model;
       approvalPolicy = response.approvalPolicy;
+      sandbox = {
+        readOnly: "read-only",
+        workspaceWrite: "workspace-write",
+        dangerFullAccess: "danger-full-access",
+        externalSandbox: "external-sandbox"
+      }[response.sandbox?.type] ?? "unknown";
+      defaultEffort = response.reasoningEffort ?? null;
     } catch (resumeError) {
+      if (access && !isMissingThread(resumeError)) throw resumeError;
       if (resumeError instanceof NerdError && [
         "codex_not_installed",
         "codex_not_authenticated",
@@ -8963,6 +9063,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
         throw resumeError;
       }
       try {
+        if (access && isMissingThread(resumeError)) throw resumeError;
         const response = await this.client.readThread({ threadId, includeTurns: false });
         thread = response.thread;
         modelId = thread.model ?? this.config.defaultModel;
@@ -8981,9 +9082,9 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
       modelId,
       modelLabel: routing?.label ?? null,
       modelTier: routing?.tier ?? null,
-      sandbox: "workspace-write",
+      sandbox,
       approvals: approvalPolicy === "never" ? "never" : "auto_review",
-      defaultEffort: null,
+      defaultEffort,
       status: mapThreadStatus(thread.status),
       activeTurnId: null,
       title: thread.name,
@@ -8999,6 +9100,20 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
       warnings: [`Attached to existing session ${thread.id}.`]
     };
     this.sessions.set(session.threadId, session);
+    if (thread.status.type === "active") {
+      const latest = await this.client.listTurns({
+        threadId,
+        limit: 1,
+        sortDirection: "desc",
+        itemsView: "summary"
+      });
+      const turn = latest.data[0];
+      if (turn && !session.turns.has(turn.id)) {
+        session.turns.set(turn.id, turnStateFromTurn(turn));
+        session.lastTurnId = turn.id;
+        if (turn.status === "inProgress") session.activeTurnId = turn.id;
+      }
+    }
     this.crashedAt = null;
     return session;
   }
@@ -9015,9 +9130,9 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     }
     return input;
   }
-  async resolveWorkspacePath(workspace, candidate) {
-    const root = await fs2.realpath(workspace);
-    const lexical = path4.resolve(workspace, candidate);
+  async resolveWorkspacePath(workspace2, candidate) {
+    const root = await fs2.realpath(workspace2);
+    const lexical = path4.resolve(workspace2, candidate);
     if (!(lexical === root || lexical.startsWith(`${root}${path4.sep}`))) {
       throw new NerdError(
         "workspace_not_allowed",
@@ -9109,30 +9224,46 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     return state;
   }
   async ensureHydrated(session, turn) {
+    await this.hydrateTurn(session.threadId, turn);
+  }
+  async hydrateTurn(threadId, turn) {
     if (turn.hydrated || turn.status === "inProgress") return;
+    const items = [];
+    let cursor = null;
+    const seen = /* @__PURE__ */ new Set();
     try {
-      const response = await this.client.listItems({
-        threadId: session.threadId,
-        turnId: turn.id,
-        limit: 200,
-        sortDirection: "asc"
-      });
-      turn.items = response.data.map((entry) => entry.item);
+      do {
+        const page = await this.client.listItems({
+          threadId,
+          turnId: turn.id,
+          limit: 100,
+          sortDirection: "desc",
+          ...cursor ? { cursor } : {}
+        });
+        for (const { item } of page.data) {
+          if (seen.has(item.id)) continue;
+          seen.add(item.id);
+          items.push(item);
+        }
+        if (page.nextCursor && page.nextCursor === cursor) break;
+        cursor = page.nextCursor;
+      } while (cursor && items.length < 1e3);
+      const retained = turn.items.filter((item) => !seen.has(item.id));
+      turn.items = [...retained, ...items.reverse()];
       turn.report = extractReport(null, turn.items) ?? turn.report;
       if (!turn.report && turn.items.length === 0) {
         turn.warnings.push("Turn completed without retrievable items.");
       }
-      turn.hydrated = true;
+      turn.hydrated = !cursor;
     } catch (error2) {
-      turn.hydrated = true;
       turn.warnings.push(
         `Could not load turn output: ${error2 instanceof Error ? error2.message : String(error2)}`
       );
     }
   }
-  buildTurnSnapshot(turn, workspace) {
+  buildTurnSnapshot(turn, workspace2) {
     const report = turn.report ?? extractReport(null, turn.items);
-    const changes = extractFileChanges(null, turn.items, workspace);
+    const changes = extractFileChanges(null, turn.items, workspace2);
     let structured;
     let structuredError;
     if (turn.outputSchema !== void 0 && report) {
@@ -9150,6 +9281,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
       error: turn.error,
       changed_files: dedupePaths(changes),
       evidence: extractEvidence(null, turn.items),
+      ...turn.status !== "inProgress" && !turn.hydrated ? { incomplete: true } : {},
       ...structured !== void 0 ? { structured } : {},
       ...structuredError ? { structured_error: structuredError } : {}
     };
@@ -9221,8 +9353,8 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
         return;
       }
       case "thread/status/changed": {
-        const status = params.status;
-        if (status) session.status = mapThreadStatus(status);
+        const status3 = params.status;
+        if (status3) session.status = mapThreadStatus(status3);
         return;
       }
       case "thread/closed": {
@@ -9244,6 +9376,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
         session.activeTurnId = turn.id;
         session.lastTurnId = turn.id;
         session.status = "active";
+        for (const listener of this.activity) listener(threadId);
         return;
       }
       case "turn/completed": {
@@ -9258,13 +9391,16 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
         session.activeTurnId = null;
         session.lastTurnId = turn.id;
         session.status = "idle";
+        for (const listener of this.activity) listener(threadId);
         if (session.turnTimer) {
           clearTimeout(session.turnTimer);
           session.turnTimer = void 0;
         }
-        void this.ensureHydrated(session, state).finally(() => {
-          this.resolveWaiters(session.threadId, turn.id, "terminal");
-        });
+        if (this.waiters.get(threadId)?.size) {
+          void this.ensureHydrated(session, state).finally(() => {
+            this.resolveWaiters(session.threadId, turn.id, "terminal");
+          });
+        }
         return;
       }
       case "item/started": {
@@ -9433,6 +9569,9 @@ function isPluginRoot(candidate) {
     return false;
   }
 }
+function isMissingThread(error2) {
+  return error2 instanceof NerdError && (error2.code === "session_not_found" || error2.code === "codex_rpc_error" && /not found|no rollout|not materialized|not persisted|unknown thread/i.test(error2.message));
+}
 function clamp(value, min, max) {
   if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, Math.trunc(value)));
@@ -9440,9 +9579,9 @@ function clamp(value, min, max) {
 function asRecord(value) {
   return value && typeof value === "object" ? value : {};
 }
-function mapThreadStatus(status) {
-  if (!status) return "idle";
-  switch (status.type) {
+function mapThreadStatus(status3) {
+  if (!status3) return "idle";
+  switch (status3.type) {
     case "active":
       return "active";
     case "idle":
@@ -9491,8 +9630,560 @@ function describeItem(item) {
   }
 }
 
+// packages/core/src/subagents/manager.ts
+import fs4 from "node:fs/promises";
+import os3 from "node:os";
+import path6 from "node:path";
+
+// packages/core/src/subagents/registry.ts
+import { randomUUID } from "node:crypto";
+import fs3 from "node:fs";
+import path5 from "node:path";
+import { DatabaseSync } from "node:sqlite";
+var idPattern = /^nerd_[0-9a-f-]{36}$/;
+var SubagentRegistry = class {
+  constructor(stateDir) {
+    this.stateDir = stateDir;
+  }
+  db;
+  open() {
+    if (this.db) return;
+    let db;
+    try {
+      fs3.mkdirSync(this.stateDir, { recursive: true, mode: 448 });
+      const file = path5.join(this.stateDir, "subagents.sqlite");
+      if (!fs3.existsSync(file)) fs3.closeSync(fs3.openSync(file, "a", 384));
+      db = new DatabaseSync(file);
+      db.exec("PRAGMA busy_timeout = 2000; BEGIN IMMEDIATE;");
+      const version2 = Number(db.prepare("PRAGMA user_version").get()?.user_version);
+      if (version2 === 0) {
+        db.exec(`
+          CREATE TABLE subagents (
+            id TEXT PRIMARY KEY, home TEXT NOT NULL, thread TEXT NOT NULL,
+            workspace TEXT NOT NULL, title TEXT, access TEXT, created INTEGER NOT NULL,
+            owner INTEGER, dispatch TEXT, baseline TEXT,
+            uncertain INTEGER NOT NULL DEFAULT 0,
+            UNIQUE (home, thread)
+          );
+          CREATE INDEX subagents_by_home ON subagents (home, created DESC, id DESC);
+          PRAGMA user_version = 1;
+        `);
+      } else if (version2 !== 1) {
+        throw new Error(`Unsupported database schema version ${version2}`);
+      }
+      db.exec("COMMIT");
+      this.db = db;
+    } catch (error2) {
+      db?.close();
+      throw new NerdError("state_store_error", "Could not open the subagent database.", {
+        hint: "Check CODEX_NERD_STATE_DIR and its write permissions, or retry if the database is busy.",
+        details: error2 instanceof Error ? error2.message : String(error2)
+      });
+    }
+  }
+  close() {
+    this.db?.close();
+    this.db = void 0;
+  }
+  register(record2) {
+    const db = this.database();
+    const id2 = `nerd_${randomUUID()}`;
+    const result2 = db.prepare(`
+      INSERT INTO subagents (id, home, thread, workspace, title, access, created)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (home, thread) DO NOTHING
+    `).run(
+      id2,
+      record2.home,
+      record2.thread,
+      record2.workspace,
+      record2.title,
+      record2.access,
+      record2.created
+    );
+    const saved = db.prepare("SELECT * FROM subagents WHERE home = ? AND thread = ?").get(record2.home, record2.thread);
+    return { record: saved, inserted: result2.changes === 1 };
+  }
+  get(home, id2) {
+    return this.database().prepare("SELECT * FROM subagents WHERE home = ? AND id = ?").get(home, id2);
+  }
+  list(home, workspace2, size, cursor) {
+    const anchor = cursor ? decodeCursor(cursor, home, workspace2) : null;
+    const prefix = workspace2.endsWith(path5.sep) ? workspace2 : `${workspace2}${path5.sep}`;
+    const query = this.database().prepare(`
+      SELECT * FROM subagents WHERE home = ?
+        AND (workspace = ? OR substr(workspace, 1, length(?)) = ?)
+        AND (? IS NULL OR (created, id) < (?, ?))
+      ORDER BY created DESC, id DESC LIMIT ?
+    `);
+    const records = query.all(
+      home,
+      workspace2,
+      prefix,
+      prefix,
+      anchor?.created ?? null,
+      anchor?.created ?? null,
+      anchor?.id ?? null,
+      size + 1
+    );
+    const last = records[size - 1];
+    return {
+      records: records.slice(0, size),
+      nextCursor: records.length > size && last ? Buffer.from(JSON.stringify([home, workspace2, last.created, last.id])).toString(
+        "base64url"
+      ) : null
+    };
+  }
+  claim(record2, baseline) {
+    const dispatch = randomUUID();
+    const result2 = this.database().prepare(`
+      UPDATE subagents SET owner = ?, dispatch = ?, baseline = ?, uncertain = 1
+      WHERE id = ? AND dispatch IS ?
+    `).run(process.pid, dispatch, baseline, record2.id, record2.dispatch);
+    return result2.changes === 1 ? { ...record2, owner: process.pid, dispatch, baseline, uncertain: 1 } : null;
+  }
+  acknowledge(record2) {
+    this.database().prepare("UPDATE subagents SET uncertain = 0 WHERE id = ? AND dispatch = ?").run(record2.id, record2.dispatch);
+  }
+  release(record2) {
+    this.database().prepare(`
+      UPDATE subagents SET owner = NULL, dispatch = NULL, baseline = NULL, uncertain = 0
+      WHERE id = ? AND dispatch = ?
+    `).run(record2.id, record2.dispatch);
+  }
+  database() {
+    this.open();
+    return this.db;
+  }
+};
+function decodeCursor(cursor, home, workspace2) {
+  try {
+    const value = JSON.parse(Buffer.from(cursor, "base64url").toString());
+    if (Array.isArray(value) && value.length === 4 && value[0] === home && value[1] === workspace2 && Number.isSafeInteger(value[2]) && typeof value[3] === "string" && idPattern.test(value[3])) {
+      return { created: value[2], id: value[3] };
+    }
+  } catch {
+  }
+  throw new NerdError(
+    "invalid_input",
+    "Invalid cursor for this workspace. Start a new list request."
+  );
+}
+
+// packages/core/src/subagents/manager.ts
+var MAX_BATCH = 20;
+var POLL_MS = 500;
+var REPORT_LIMIT = 8e3;
+var PATH_LIMIT = 50;
+var UNCERTAIN_CODES = /* @__PURE__ */ new Set(["timeout", "codex_crashed", "cancelled", "internal"]);
+var SubagentManager = class {
+  constructor(config2, sessions) {
+    this.sessions = sessions;
+    this.registry = new SubagentRegistry(config2.stateDir);
+    this.home = path6.resolve(
+      config2.codexHome ?? process.env.CODEX_HOME?.trim() ?? path6.join(os3.homedir(), ".codex")
+    );
+  }
+  registry;
+  submissions = /* @__PURE__ */ new Set();
+  owned = /* @__PURE__ */ new Map();
+  home;
+  checkState() {
+    this.registry.open();
+  }
+  async shutdown() {
+    try {
+      await this.sessions.shutdown();
+    } finally {
+      try {
+        for (const record2 of this.owned.values()) this.registry.release(record2);
+      } finally {
+        this.registry.close();
+      }
+    }
+  }
+  async spawn(options) {
+    const workspace2 = await this.sessions.taskWorkspace(options.workspace);
+    this.checkState();
+    const home = await this.codexHome();
+    const session = await this.sessions.startSession({
+      workspace: workspace2,
+      ...options.title ? { title: options.title } : {},
+      ...options.model ? { model: options.model } : {},
+      sandbox: options.access ?? "workspace-write"
+    });
+    const { record: record2 } = this.registry.register({
+      home,
+      thread: session.session_id,
+      workspace: workspace2,
+      title: options.title ?? null,
+      access: options.access ?? "workspace-write",
+      created: Date.now()
+    });
+    try {
+      const result2 = await this.submit(record2, options.task, true);
+      return {
+        subagent_id: record2.id,
+        state: result2.state,
+        warnings: safeWarnings(session.warnings)
+      };
+    } catch (error2) {
+      return {
+        subagent_id: record2.id,
+        state: "submission_failed",
+        error: publicError(error2),
+        warnings: safeWarnings(session.warnings)
+      };
+    }
+  }
+  async send(id2, message, steer) {
+    const record2 = await this.requireRecord(id2);
+    if (!steer) return this.submit(record2, message);
+    const task = await this.task(record2);
+    if (task?.state !== "running")
+      throw new NerdError("turn_conflict", "There is no running task to steer.");
+    this.checkOwner(record2);
+    await this.sessions.sendTask(record2.thread, {
+      task: message,
+      mode: "steer",
+      ...record2.access ? { access: record2.access } : {}
+    });
+    return { subagent_id: id2, state: "running" };
+  }
+  async interrupt(id2) {
+    const record2 = await this.requireRecord(id2);
+    const task = await this.task(record2);
+    if (task?.state !== "running") return { ...status(id2, task), interrupt_requested: false };
+    this.checkOwner(record2);
+    try {
+      await this.sessions.interrupt(record2.thread);
+      return { ...status(id2, task), interrupt_requested: true };
+    } catch (error2) {
+      const refreshed = await this.task(record2, true);
+      if (refreshed?.state === "running") throw error2;
+      return { ...status(id2, refreshed), interrupt_requested: false };
+    }
+  }
+  async wait(id2, options) {
+    const [entry] = await this.observe([id2], options);
+    if (!entry) throw new NerdError("internal", "Missing observation.");
+    if (!entry.record || !entry.task || !terminal(entry.status) || options.signal?.aborted)
+      return entry.status;
+    const { record: record2, task } = entry;
+    try {
+      const output = await this.sessions.taskReport(record2.thread, task.id, record2.workspace);
+      return { ...entry.status, ...boundedOutput(output, options.evidence) };
+    } catch {
+      return { ...entry.status, truncated: ["history"] };
+    }
+  }
+  async waitMany(ids, options) {
+    if (ids.length < 1 || ids.length > MAX_BATCH || new Set(ids).size !== ids.length) {
+      throw new NerdError("invalid_input", `Provide 1\u2013${MAX_BATCH} distinct subagent IDs.`);
+    }
+    return { results: (await this.observe(ids, options)).map((entry) => entry.status) };
+  }
+  async list(workspaceArg, limit = 20, cursor) {
+    const workspace2 = await this.sessions.taskWorkspace(workspaceArg, false);
+    const page = this.registry.list(await this.codexHome(), workspace2, limit, cursor);
+    return {
+      subagents: page.records.map((record2) => ({
+        subagent_id: record2.id,
+        title: record2.title,
+        workspace: record2.workspace,
+        created_at: new Date(record2.created).toISOString()
+      })),
+      next_cursor: page.nextCursor
+    };
+  }
+  async migrate() {
+    const home = await this.codexHome();
+    this.checkState();
+    let imported = 0;
+    let existing = 0;
+    let cursor;
+    const seen = /* @__PURE__ */ new Set();
+    do {
+      const page = await this.sessions.legacyThreads(cursor);
+      for (const thread of page.data) {
+        if (thread.threadSource !== THREAD_SOURCE || thread.ephemeral) continue;
+        const workspace2 = await fs4.realpath(thread.cwd).catch(() => path6.resolve(thread.cwd));
+        const saved = this.registry.register({
+          home,
+          thread: thread.id,
+          workspace: workspace2,
+          title: thread.name ?? null,
+          access: null,
+          created: thread.createdAt * 1e3
+        });
+        if (saved.inserted) imported++;
+        else existing++;
+      }
+      cursor = page.nextCursor ?? void 0;
+      if (cursor && seen.has(cursor))
+        throw new NerdError(
+          "codex_rpc_error",
+          "Codex repeated a migration page. Re-run migration to continue."
+        );
+      if (cursor) seen.add(cursor);
+    } while (cursor);
+    return { imported, existing };
+  }
+  async codexHome() {
+    return fs4.realpath(this.home).catch(() => this.home);
+  }
+  async requireRecord(id2) {
+    const record2 = this.registry.get(await this.codexHome(), id2);
+    if (!record2)
+      throw new NerdError(
+        "subagent_not_found",
+        "Subagent not found. Use list_subagents to find its ID."
+      );
+    return record2;
+  }
+  checkOwner(record2) {
+    if (record2.owner !== process.pid && ownerAlive(record2.owner)) {
+      throw new NerdError(
+        "turn_conflict",
+        "This task is running in another MCP process. Interrupt or steer it from the host that started it."
+      );
+    }
+  }
+  async task(record2, fresh = false) {
+    const task = await this.sessions.latestTask(
+      record2.thread,
+      fresh || record2.uncertain === 1 || record2.owner !== process.pid
+    );
+    if (record2.uncertain && task && task.id !== record2.baseline) this.registry.acknowledge(record2);
+    return task;
+  }
+  async submit(record2, message, newThread = false) {
+    if (this.submissions.has(record2.id))
+      throw new NerdError("turn_conflict", "A task submission is already in progress.");
+    this.submissions.add(record2.id);
+    try {
+      const latest = newThread ? null : await this.task(record2, Boolean(record2.dispatch));
+      if (record2.dispatch && (!latest || latest.id === record2.baseline) && ownerAlive(record2.owner)) {
+        throw new NerdError(
+          "submission_uncertain",
+          "The previous submission is awaiting confirmation. Check its status before sending again. Restart the submitting host if it never appears."
+        );
+      }
+      if (latest?.state === "running")
+        throw new NerdError(
+          "turn_conflict",
+          "A task is already running. Wait, steer, or interrupt it."
+        );
+      const claim = this.registry.claim(record2, latest?.id ?? null);
+      if (!claim)
+        throw new NerdError(
+          "turn_conflict",
+          "A concurrent submission changed this subagent. Check its status and retry."
+        );
+      this.owned.set(record2.id, claim);
+      try {
+        await this.sessions.sendTask(record2.thread, {
+          task: message,
+          mode: "new",
+          ...record2.access ? { access: record2.access } : {}
+        });
+      } catch (error2) {
+        if (UNCERTAIN_CODES.has(asNerdError(error2).code)) {
+          throw new NerdError(
+            "submission_uncertain",
+            "Codex did not confirm the task. Wait on this subagent before retrying."
+          );
+        }
+        this.registry.release(claim);
+        this.owned.delete(record2.id);
+        throw error2;
+      }
+      this.registry.acknowledge(claim);
+      return { subagent_id: record2.id, state: "running" };
+    } finally {
+      this.submissions.delete(record2.id);
+    }
+  }
+  async observe(ids, options) {
+    const deadline = Date.now() + options.timeout * 1e3;
+    const home = await this.codexHome();
+    const records = ids.map((id2) => this.registry.get(home, id2));
+    const threads = new Set(records.map((record2) => record2?.thread));
+    let revision = 0;
+    let wake;
+    const cleanup = this.sessions.onTaskActivity((thread) => {
+      if (!thread || threads.has(thread)) {
+        revision++;
+        wake?.();
+      }
+    });
+    const aborted2 = () => wake?.();
+    options.signal?.addEventListener("abort", aborted2);
+    const snapshots = ids.map((id2, index) => ({
+      status: records[index] ? unavailable(id2, new NerdError("timeout", "Status did not arrive before the deadline.")) : unavailable(id2, new NerdError("subagent_not_found", "Subagent not found."))
+    }));
+    const cancelled = () => ids.map((id2) => ({ status: { subagent_id: id2, state: "cancelled" } }));
+    try {
+      while (true) {
+        if (options.signal?.aborted) return cancelled();
+        const observedRevision = revision;
+        const lookup = mapLimited(ids, 4, async (id2, index) => {
+          if (options.signal?.aborted || options.timeout > 0 && Date.now() >= deadline) return;
+          const record2 = records[index];
+          if (!record2) return;
+          try {
+            const current = this.registry.get(home, id2) ?? record2;
+            const task = await this.task(current);
+            const pending = current.dispatch && (!task || task.id === current.baseline) && ownerAlive(current.owner);
+            snapshots[index] = {
+              status: pending ? {
+                subagent_id: id2,
+                state: "running",
+                progress: "Waiting for Codex to confirm task submission."
+              } : status(id2, task),
+              record: record2,
+              task
+            };
+          } catch (error2) {
+            snapshots[index] = { status: unavailable(id2, error2) };
+          }
+        });
+        await until(lookup, options.timeout > 0 ? deadline : null, options.signal);
+        if (options.signal?.aborted) return cancelled();
+        if (snapshots.some((entry) => terminal(entry.status)) || !snapshots.some((entry) => entry.status.state === "running") || Date.now() >= deadline)
+          return [...snapshots];
+        if (revision !== observedRevision) continue;
+        await new Promise((resolve) => {
+          const timer = setTimeout(
+            () => wake?.(),
+            Math.min(POLL_MS, Math.max(0, deadline - Date.now()))
+          );
+          wake = () => {
+            clearTimeout(timer);
+            wake = void 0;
+            resolve();
+          };
+          if (options.signal?.aborted || revision !== observedRevision) wake();
+        });
+      }
+    } finally {
+      options.signal?.removeEventListener("abort", aborted2);
+      cleanup();
+    }
+  }
+};
+async function until(work, deadline, signal) {
+  let timer;
+  let abort;
+  try {
+    await Promise.race([
+      work,
+      new Promise((resolve) => {
+        if (deadline !== null) timer = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+        abort = resolve;
+        signal?.addEventListener("abort", abort, { once: true });
+        if (signal?.aborted) resolve();
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+    if (abort) signal?.removeEventListener("abort", abort);
+  }
+}
+function ownerAlive(pid) {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error2) {
+    return error2.code !== "ESRCH";
+  }
+}
+function terminal(entry) {
+  return entry.state === "completed" || entry.state === "failed" || entry.state === "interrupted";
+}
+function status(id2, task) {
+  return {
+    subagent_id: id2,
+    state: task?.state ?? "idle",
+    ...task?.state === "running" ? { progress: task.progress?.slice(0, 300) ?? "Codex is working." } : {}
+  };
+}
+function unavailable(id2, error2) {
+  return { subagent_id: id2, state: "unavailable", error: publicError(error2) };
+}
+function safeWarnings(warnings) {
+  const visible = [];
+  if (warnings.some((warning) => warning.includes("fell back to approvals=never"))) {
+    visible.push("Auto-review is unavailable. Codex will run without interactive approvals.");
+  }
+  if (warnings.some((warning) => warning.includes("not a git repository"))) {
+    visible.push("This workspace is outside a git repository.");
+  }
+  return visible;
+}
+function publicError(error2) {
+  const { code, message, hint } = asNerdError(error2);
+  switch (code) {
+    case "session_not_found":
+      return { code: "unavailable", message: "The saved Codex conversation is unavailable." };
+    case "codex_rpc_error":
+      return { code, message: "Codex rejected the request. Check the input and the server logs." };
+    case "internal":
+      return { code, message: "The request could not be completed. Check the server logs." };
+    case "timeout":
+      return { code, message: "Codex did not respond before the deadline." };
+    case "turn_not_found":
+      return { code, message: "There is no running task." };
+    case "codex_unsupported":
+      return {
+        code,
+        message: "This Codex version does not support the request. Run doctor to check the installation."
+      };
+    case "codex_not_authenticated":
+      return { code, message: "Codex needs authentication. Run doctor to check the installation." };
+    default:
+      return { code, message: hint ? `${message} ${hint}` : message };
+  }
+}
+function boundedOutput(output, detail) {
+  const failed = output.evidence.filter(
+    (entry) => entry.status === "failed" || entry.exit_code !== null && entry.exit_code !== 0
+  );
+  const failures = new Set(failed);
+  const commands = detail ? [...failed, ...output.evidence.filter((entry) => !failures.has(entry))] : failed;
+  const commandLimit = detail ? 20 : 5;
+  const truncated = [];
+  if (output.incomplete) truncated.push("history");
+  if ((output.report?.length ?? 0) > REPORT_LIMIT) truncated.push("report");
+  if (output.changed_files.length > PATH_LIMIT) truncated.push("changed_files");
+  const selected = commands.slice(0, commandLimit);
+  if (commands.length > commandLimit || selected.some((entry) => entry.command.length > 300))
+    truncated.push("commands");
+  return {
+    ...output.report ? { report: output.report.slice(0, REPORT_LIMIT) } : {},
+    changed_files: output.changed_files.slice(0, PATH_LIMIT),
+    commands: selected.map((entry) => ({
+      command: entry.command.slice(0, 300),
+      exit_code: entry.exit_code,
+      status: entry.status
+    })),
+    ...truncated.length ? { truncated } : {}
+  };
+}
+async function mapLimited(values, limit, read) {
+  let index = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(values.length, limit) }, async () => {
+      while (index < values.length) {
+        const current = index++;
+        await read(values[current], current);
+      }
+    })
+  );
+}
+
 // node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@3.25.76/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
-import process2 from "process";
+import process2 from "node:process";
 
 // node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/core.js
 var NEVER = Object.freeze({
@@ -9690,10 +10381,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path6) {
-  if (!path6)
+function getElementAtPath(obj, path7) {
+  if (!path7)
     return obj;
-  return path6.reduce((acc, key) => acc?.[key], obj);
+  return path7.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -10013,11 +10704,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path6, issues) {
+function prefixIssues(path7, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path6);
+    iss.path.unshift(path7);
     return iss;
   });
 }
@@ -10133,8 +10824,8 @@ function formatError(error2, _mapper) {
         let i = 0;
         while (i < issue2.path.length) {
           const el = issue2.path[i];
-          const terminal = i === issue2.path.length - 1;
-          if (!terminal) {
+          const terminal2 = i === issue2.path.length - 1;
+          if (!terminal2) {
             curr[el] = curr[el] || { _errors: [] };
           } else {
             curr[el] = curr[el] || { _errors: [] };
@@ -10153,52 +10844,52 @@ function formatError(error2, _mapper) {
 // node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/parse.js
 var _parse = (_Err) => (schema, value, _ctx, _params) => {
   const ctx = _ctx ? Object.assign(_ctx, { async: false }) : { async: false };
-  const result = schema._zod.run({ value, issues: [] }, ctx);
-  if (result instanceof Promise) {
+  const result2 = schema._zod.run({ value, issues: [] }, ctx);
+  if (result2 instanceof Promise) {
     throw new $ZodAsyncError();
   }
-  if (result.issues.length) {
-    const e = new (_params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+  if (result2.issues.length) {
+    const e = new (_params?.Err ?? _Err)(result2.issues.map((iss) => finalizeIssue(iss, ctx, config())));
     captureStackTrace(e, _params?.callee);
     throw e;
   }
-  return result.value;
+  return result2.value;
 };
 var parse = /* @__PURE__ */ _parse($ZodRealError);
 var _parseAsync = (_Err) => async (schema, value, _ctx, params) => {
   const ctx = _ctx ? Object.assign(_ctx, { async: true }) : { async: true };
-  let result = schema._zod.run({ value, issues: [] }, ctx);
-  if (result instanceof Promise)
-    result = await result;
-  if (result.issues.length) {
-    const e = new (params?.Err ?? _Err)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())));
+  let result2 = schema._zod.run({ value, issues: [] }, ctx);
+  if (result2 instanceof Promise)
+    result2 = await result2;
+  if (result2.issues.length) {
+    const e = new (params?.Err ?? _Err)(result2.issues.map((iss) => finalizeIssue(iss, ctx, config())));
     captureStackTrace(e, params?.callee);
     throw e;
   }
-  return result.value;
+  return result2.value;
 };
 var parseAsync = /* @__PURE__ */ _parseAsync($ZodRealError);
 var _safeParse = (_Err) => (schema, value, _ctx) => {
   const ctx = _ctx ? { ..._ctx, async: false } : { async: false };
-  const result = schema._zod.run({ value, issues: [] }, ctx);
-  if (result instanceof Promise) {
+  const result2 = schema._zod.run({ value, issues: [] }, ctx);
+  if (result2 instanceof Promise) {
     throw new $ZodAsyncError();
   }
-  return result.issues.length ? {
+  return result2.issues.length ? {
     success: false,
-    error: new (_Err ?? $ZodError)(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
-  } : { success: true, data: result.value };
+    error: new (_Err ?? $ZodError)(result2.issues.map((iss) => finalizeIssue(iss, ctx, config())))
+  } : { success: true, data: result2.value };
 };
 var safeParse = /* @__PURE__ */ _safeParse($ZodRealError);
 var _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
   const ctx = _ctx ? Object.assign(_ctx, { async: true }) : { async: true };
-  let result = schema._zod.run({ value, issues: [] }, ctx);
-  if (result instanceof Promise)
-    result = await result;
-  return result.issues.length ? {
+  let result2 = schema._zod.run({ value, issues: [] }, ctx);
+  if (result2 instanceof Promise)
+    result2 = await result2;
+  return result2.issues.length ? {
     success: false,
-    error: new _Err(result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
-  } : { success: true, data: result.value };
+    error: new _Err(result2.issues.map((iss) => finalizeIssue(iss, ctx, config())))
+  } : { success: true, data: result2.value };
 };
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 
@@ -10668,8 +11359,8 @@ var Doc = class {
     const lines = content.split("\n").filter((x) => x);
     const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
     const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
-    for (const line2 of dedented) {
-      this.content.push(line2);
+    for (const line of dedented) {
+      this.content.push(line);
     }
   }
   compile() {
@@ -10751,13 +11442,13 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
       return payload;
     };
     inst._zod.run = (payload, ctx) => {
-      const result = inst._zod.parse(payload, ctx);
-      if (result instanceof Promise) {
+      const result2 = inst._zod.parse(payload, ctx);
+      if (result2 instanceof Promise) {
         if (ctx.async === false)
           throw new $ZodAsyncError();
-        return result.then((result2) => runChecks(result2, checks, ctx));
+        return result2.then((result3) => runChecks(result3, checks, ctx));
       }
-      return runChecks(result, checks, ctx);
+      return runChecks(result2, checks, ctx);
     };
   }
   inst["~standard"] = {
@@ -11154,11 +11845,11 @@ var $ZodNever = /* @__PURE__ */ $constructor("$ZodNever", (inst, def) => {
     return payload;
   };
 });
-function handleArrayResult(result, final, index) {
-  if (result.issues.length) {
-    final.issues.push(...prefixIssues(index, result.issues));
+function handleArrayResult(result2, final, index) {
+  if (result2.issues.length) {
+    final.issues.push(...prefixIssues(index, result2.issues));
   }
-  final.value[index] = result.value;
+  final.value[index] = result2.value;
 }
 var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
   $ZodType.init(inst, def);
@@ -11177,14 +11868,14 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     const proms = [];
     for (let i = 0; i < input.length; i++) {
       const item = input[i];
-      const result = def.element._zod.run({
+      const result2 = def.element._zod.run({
         value: item,
         issues: []
       }, ctx);
-      if (result instanceof Promise) {
-        proms.push(result.then((result2) => handleArrayResult(result2, payload, i)));
+      if (result2 instanceof Promise) {
+        proms.push(result2.then((result3) => handleArrayResult(result3, payload, i)));
       } else {
-        handleArrayResult(result, payload, i);
+        handleArrayResult(result2, payload, i);
       }
     }
     if (proms.length) {
@@ -11193,28 +11884,28 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     return payload;
   };
 });
-function handleObjectResult(result, final, key) {
-  if (result.issues.length) {
-    final.issues.push(...prefixIssues(key, result.issues));
+function handleObjectResult(result2, final, key) {
+  if (result2.issues.length) {
+    final.issues.push(...prefixIssues(key, result2.issues));
   }
-  final.value[key] = result.value;
+  final.value[key] = result2.value;
 }
-function handleOptionalObjectResult(result, final, key, input) {
-  if (result.issues.length) {
+function handleOptionalObjectResult(result2, final, key, input) {
+  if (result2.issues.length) {
     if (input[key] === void 0) {
       if (key in input) {
         final.value[key] = void 0;
       } else {
-        final.value[key] = result.value;
+        final.value[key] = result2.value;
       }
     } else {
-      final.issues.push(...prefixIssues(key, result.issues));
+      final.issues.push(...prefixIssues(key, result2.issues));
     }
-  } else if (result.value === void 0) {
+  } else if (result2.value === void 0) {
     if (key in input)
       final.value[key] = void 0;
   } else {
-    final.value[key] = result.value;
+    final.value[key] = result2.value;
   }
 }
 var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
@@ -11264,38 +11955,38 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     doc.write(`const newResult = {}`);
     for (const key of normalized.keys) {
       if (normalized.optionalKeys.has(key)) {
-        const id = ids[key];
-        doc.write(`const ${id} = ${parseStr(key)};`);
+        const id2 = ids[key];
+        doc.write(`const ${id2} = ${parseStr(key)};`);
         const k = esc(key);
         doc.write(`
-        if (${id}.issues.length) {
+        if (${id2}.issues.length) {
           if (input[${k}] === undefined) {
             if (${k} in input) {
               newResult[${k}] = undefined;
             }
           } else {
             payload.issues = payload.issues.concat(
-              ${id}.issues.map((iss) => ({
+              ${id2}.issues.map((iss) => ({
                 ...iss,
                 path: iss.path ? [${k}, ...iss.path] : [${k}],
               }))
             );
           }
-        } else if (${id}.value === undefined) {
+        } else if (${id2}.value === undefined) {
           if (${k} in input) newResult[${k}] = undefined;
         } else {
-          newResult[${k}] = ${id}.value;
+          newResult[${k}] = ${id2}.value;
         }
         `);
       } else {
-        const id = ids[key];
-        doc.write(`const ${id} = ${parseStr(key)};`);
+        const id2 = ids[key];
+        doc.write(`const ${id2} = ${parseStr(key)};`);
         doc.write(`
-          if (${id}.issues.length) payload.issues = payload.issues.concat(${id}.issues.map(iss => ({
+          if (${id2}.issues.length) payload.issues = payload.issues.concat(${id2}.issues.map(iss => ({
             ...iss,
             path: iss.path ? [${esc(key)}, ...iss.path] : [${esc(key)}]
           })));`);
-        doc.write(`newResult[${esc(key)}] = ${id}.value`);
+        doc.write(`newResult[${esc(key)}] = ${id2}.value`);
       }
     }
     doc.write(`payload.value = newResult;`);
@@ -11380,9 +12071,9 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   };
 });
 function handleUnionResults(results, final, inst, ctx) {
-  for (const result of results) {
-    if (result.issues.length === 0) {
-      final.value = result.value;
+  for (const result2 of results) {
+    if (result2.issues.length === 0) {
+      final.value = result2.value;
       return final;
     }
   }
@@ -11390,7 +12081,7 @@ function handleUnionResults(results, final, inst, ctx) {
     code: "invalid_union",
     input: final.value,
     inst,
-    errors: results.map((result) => result.issues.map((iss) => finalizeIssue(iss, ctx, config())))
+    errors: results.map((result2) => result2.issues.map((iss) => finalizeIssue(iss, ctx, config())))
   });
   return final;
 }
@@ -11415,17 +12106,17 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
     let async = false;
     const results = [];
     for (const option of def.options) {
-      const result = option._zod.run({
+      const result2 = option._zod.run({
         value: payload.value,
         issues: []
       }, ctx);
-      if (result instanceof Promise) {
-        results.push(result);
+      if (result2 instanceof Promise) {
+        results.push(result2);
         async = true;
       } else {
-        if (result.issues.length === 0)
-          return result;
-        results.push(result);
+        if (result2.issues.length === 0)
+          return result2;
+        results.push(result2);
       }
     }
     if (!async)
@@ -11558,21 +12249,21 @@ function mergeValues(a, b) {
   }
   return { valid: false, mergeErrorPath: [] };
 }
-function handleIntersectionResults(result, left, right) {
+function handleIntersectionResults(result2, left, right) {
   if (left.issues.length) {
-    result.issues.push(...left.issues);
+    result2.issues.push(...left.issues);
   }
   if (right.issues.length) {
-    result.issues.push(...right.issues);
+    result2.issues.push(...right.issues);
   }
-  if (aborted(result))
-    return result;
+  if (aborted(result2))
+    return result2;
   const merged = mergeValues(left.value, right.value);
   if (!merged.valid) {
     throw new Error(`Unmergable intersection. Error path: ${JSON.stringify(merged.mergeErrorPath)}`);
   }
-  result.value = merged.data;
-  return result;
+  result2.value = merged.data;
+  return result2;
 }
 var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
   $ZodType.init(inst, def);
@@ -11593,19 +12284,19 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
       payload.value = {};
       for (const key of values) {
         if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
-          const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
-          if (result instanceof Promise) {
-            proms.push(result.then((result2) => {
-              if (result2.issues.length) {
-                payload.issues.push(...prefixIssues(key, result2.issues));
+          const result2 = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+          if (result2 instanceof Promise) {
+            proms.push(result2.then((result3) => {
+              if (result3.issues.length) {
+                payload.issues.push(...prefixIssues(key, result3.issues));
               }
-              payload.value[key] = result2.value;
+              payload.value[key] = result3.value;
             }));
           } else {
-            if (result.issues.length) {
-              payload.issues.push(...prefixIssues(key, result.issues));
+            if (result2.issues.length) {
+              payload.issues.push(...prefixIssues(key, result2.issues));
             }
-            payload.value[key] = result.value;
+            payload.value[key] = result2.value;
           }
         }
       }
@@ -11645,19 +12336,19 @@ var $ZodRecord = /* @__PURE__ */ $constructor("$ZodRecord", (inst, def) => {
           payload.value[keyResult.value] = keyResult.value;
           continue;
         }
-        const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
-        if (result instanceof Promise) {
-          proms.push(result.then((result2) => {
-            if (result2.issues.length) {
-              payload.issues.push(...prefixIssues(key, result2.issues));
+        const result2 = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+        if (result2 instanceof Promise) {
+          proms.push(result2.then((result3) => {
+            if (result3.issues.length) {
+              payload.issues.push(...prefixIssues(key, result3.issues));
             }
-            payload.value[keyResult.value] = result2.value;
+            payload.value[keyResult.value] = result3.value;
           }));
         } else {
-          if (result.issues.length) {
-            payload.issues.push(...prefixIssues(key, result.issues));
+          if (result2.issues.length) {
+            payload.issues.push(...prefixIssues(key, result2.issues));
           }
-          payload.value[keyResult.value] = result.value;
+          payload.value[keyResult.value] = result2.value;
         }
       }
     }
@@ -11769,11 +12460,11 @@ var $ZodDefault = /* @__PURE__ */ $constructor("$ZodDefault", (inst, def) => {
       payload.value = def.defaultValue;
       return payload;
     }
-    const result = def.innerType._zod.run(payload, ctx);
-    if (result instanceof Promise) {
-      return result.then((result2) => handleDefaultResult(result2, def));
+    const result2 = def.innerType._zod.run(payload, ctx);
+    if (result2 instanceof Promise) {
+      return result2.then((result3) => handleDefaultResult(result3, def));
     }
-    return handleDefaultResult(result, def);
+    return handleDefaultResult(result2, def);
   };
 });
 function handleDefaultResult(payload, def) {
@@ -11800,11 +12491,11 @@ var $ZodNonOptional = /* @__PURE__ */ $constructor("$ZodNonOptional", (inst, def
     return v ? new Set([...v].filter((x) => x !== void 0)) : void 0;
   });
   inst._zod.parse = (payload, ctx) => {
-    const result = def.innerType._zod.run(payload, ctx);
-    if (result instanceof Promise) {
-      return result.then((result2) => handleNonOptionalResult(result2, inst));
+    const result2 = def.innerType._zod.run(payload, ctx);
+    if (result2 instanceof Promise) {
+      return result2.then((result3) => handleNonOptionalResult(result3, inst));
     }
-    return handleNonOptionalResult(result, inst);
+    return handleNonOptionalResult(result2, inst);
   };
 });
 function handleNonOptionalResult(payload, inst) {
@@ -11824,15 +12515,15 @@ var $ZodCatch = /* @__PURE__ */ $constructor("$ZodCatch", (inst, def) => {
   defineLazy(inst._zod, "optout", () => def.innerType._zod.optout);
   defineLazy(inst._zod, "values", () => def.innerType._zod.values);
   inst._zod.parse = (payload, ctx) => {
-    const result = def.innerType._zod.run(payload, ctx);
-    if (result instanceof Promise) {
-      return result.then((result2) => {
-        payload.value = result2.value;
-        if (result2.issues.length) {
+    const result2 = def.innerType._zod.run(payload, ctx);
+    if (result2 instanceof Promise) {
+      return result2.then((result3) => {
+        payload.value = result3.value;
+        if (result3.issues.length) {
           payload.value = def.catchValue({
             ...payload,
             error: {
-              issues: result2.issues.map((iss) => finalizeIssue(iss, ctx, config()))
+              issues: result3.issues.map((iss) => finalizeIssue(iss, ctx, config()))
             },
             input: payload.value
           });
@@ -11841,12 +12532,12 @@ var $ZodCatch = /* @__PURE__ */ $constructor("$ZodCatch", (inst, def) => {
         return payload;
       });
     }
-    payload.value = result.value;
-    if (result.issues.length) {
+    payload.value = result2.value;
+    if (result2.issues.length) {
       payload.value = def.catchValue({
         ...payload,
         error: {
-          issues: result.issues.map((iss) => finalizeIssue(iss, ctx, config()))
+          issues: result2.issues.map((iss) => finalizeIssue(iss, ctx, config()))
         },
         input: payload.value
       });
@@ -11881,11 +12572,11 @@ var $ZodReadonly = /* @__PURE__ */ $constructor("$ZodReadonly", (inst, def) => {
   defineLazy(inst._zod, "optin", () => def.innerType._zod.optin);
   defineLazy(inst._zod, "optout", () => def.innerType._zod.optout);
   inst._zod.parse = (payload, ctx) => {
-    const result = def.innerType._zod.run(payload, ctx);
-    if (result instanceof Promise) {
-      return result.then(handleReadonlyResult);
+    const result2 = def.innerType._zod.run(payload, ctx);
+    if (result2 instanceof Promise) {
+      return result2.then(handleReadonlyResult);
     }
-    return handleReadonlyResult(result);
+    return handleReadonlyResult(result2);
   };
 });
 function handleReadonlyResult(payload) {
@@ -11908,8 +12599,8 @@ var $ZodCustom = /* @__PURE__ */ $constructor("$ZodCustom", (inst, def) => {
     return;
   };
 });
-function handleRefineResult(result, payload, input, inst) {
-  if (!result) {
+function handleRefineResult(result2, payload, input, inst) {
+  if (!result2) {
     const _iss = {
       code: "custom",
       input,
@@ -12565,11 +13256,11 @@ var JSONSchemaGenerator = class {
       }
       return seen.schema;
     }
-    const result = { schema: {}, count: 1, cycle: void 0, path: _params.path };
-    this.seen.set(schema, result);
+    const result2 = { schema: {}, count: 1, cycle: void 0, path: _params.path };
+    this.seen.set(schema, result2);
     const overrideSchema = schema._zod.toJSONSchema?.();
     if (overrideSchema) {
-      result.schema = overrideSchema;
+      result2.schema = overrideSchema;
     } else {
       const params = {
         ..._params,
@@ -12578,11 +13269,11 @@ var JSONSchemaGenerator = class {
       };
       const parent = schema._zod.parent;
       if (parent) {
-        result.ref = parent;
+        result2.ref = parent;
         this.process(parent, params);
         this.seen.get(parent).isParent = true;
       } else {
-        const _json = result.schema;
+        const _json = result2.schema;
         switch (def.type) {
           case "string": {
             const json = _json;
@@ -12604,7 +13295,7 @@ var JSONSchemaGenerator = class {
               if (regexes.length === 1)
                 json.pattern = regexes[0].source;
               else if (regexes.length > 1) {
-                result.schema.allOf = [
+                result2.schema.allOf = [
                   ...regexes.map((regex) => ({
                     ...this.target === "draft-7" ? { type: "string" } : {},
                     pattern: regex.source
@@ -12911,7 +13602,7 @@ var JSONSchemaGenerator = class {
           }
           case "nonoptional": {
             this.process(def.innerType, params);
-            result.ref = def.innerType;
+            result2.ref = def.innerType;
             break;
           }
           case "success": {
@@ -12921,20 +13612,20 @@ var JSONSchemaGenerator = class {
           }
           case "default": {
             this.process(def.innerType, params);
-            result.ref = def.innerType;
+            result2.ref = def.innerType;
             _json.default = JSON.parse(JSON.stringify(def.defaultValue));
             break;
           }
           case "prefault": {
             this.process(def.innerType, params);
-            result.ref = def.innerType;
+            result2.ref = def.innerType;
             if (this.io === "input")
               _json._prefault = JSON.parse(JSON.stringify(def.defaultValue));
             break;
           }
           case "catch": {
             this.process(def.innerType, params);
-            result.ref = def.innerType;
+            result2.ref = def.innerType;
             let catchValue;
             try {
               catchValue = def.catchValue(void 0);
@@ -12962,30 +13653,30 @@ var JSONSchemaGenerator = class {
           case "pipe": {
             const innerType = this.io === "input" ? def.in._zod.def.type === "transform" ? def.out : def.in : def.out;
             this.process(innerType, params);
-            result.ref = innerType;
+            result2.ref = innerType;
             break;
           }
           case "readonly": {
             this.process(def.innerType, params);
-            result.ref = def.innerType;
+            result2.ref = def.innerType;
             _json.readOnly = true;
             break;
           }
           // passthrough types
           case "promise": {
             this.process(def.innerType, params);
-            result.ref = def.innerType;
+            result2.ref = def.innerType;
             break;
           }
           case "optional": {
             this.process(def.innerType, params);
-            result.ref = def.innerType;
+            result2.ref = def.innerType;
             break;
           }
           case "lazy": {
             const innerType = schema._zod.innerType;
             this.process(innerType, params);
-            result.ref = innerType;
+            result2.ref = innerType;
             break;
           }
           case "custom": {
@@ -13002,14 +13693,14 @@ var JSONSchemaGenerator = class {
     }
     const meta = this.metadataRegistry.get(schema);
     if (meta)
-      Object.assign(result.schema, meta);
+      Object.assign(result2.schema, meta);
     if (this.io === "input" && isTransforming(schema)) {
-      delete result.schema.examples;
-      delete result.schema.default;
+      delete result2.schema.examples;
+      delete result2.schema.default;
     }
-    if (this.io === "input" && result.schema._prefault)
-      (_a = result.schema).default ?? (_a.default = result.schema._prefault);
-    delete result.schema._prefault;
+    if (this.io === "input" && result2.schema._prefault)
+      (_a = result2.schema).default ?? (_a.default = result2.schema._prefault);
+    delete result2.schema._prefault;
     const _result = this.seen.get(schema);
     return _result.schema;
   }
@@ -13028,13 +13719,13 @@ var JSONSchemaGenerator = class {
       const defsSegment = this.target === "draft-2020-12" ? "$defs" : "definitions";
       if (params.external) {
         const externalId = params.external.registry.get(entry[0])?.id;
-        const uriGenerator = params.external.uri ?? ((id2) => id2);
+        const uriGenerator = params.external.uri ?? ((id3) => id3);
         if (externalId) {
           return { ref: uriGenerator(externalId) };
         }
-        const id = entry[1].defId ?? entry[1].schema.id ?? `schema${this.counter++}`;
-        entry[1].defId = id;
-        return { defId: id, ref: `${uriGenerator("__shared")}#/${defsSegment}/${id}` };
+        const id2 = entry[1].defId ?? entry[1].schema.id ?? `schema${this.counter++}`;
+        entry[1].defId = id2;
+        return { defId: id2, ref: `${uriGenerator("__shared")}#/${defsSegment}/${id2}` };
       }
       if (entry[1] === root) {
         return { ref: "#" };
@@ -13082,8 +13773,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           continue;
         }
       }
-      const id = this.metadataRegistry.get(entry[0])?.id;
-      if (id) {
+      const id2 = this.metadataRegistry.get(entry[0])?.id;
+      if (id2) {
         extractToDef(entry);
         continue;
       }
@@ -13128,21 +13819,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     for (const entry of [...this.seen.entries()].reverse()) {
       flattenRef(entry[0], { target: this.target });
     }
-    const result = {};
+    const result2 = {};
     if (this.target === "draft-2020-12") {
-      result.$schema = "https://json-schema.org/draft/2020-12/schema";
+      result2.$schema = "https://json-schema.org/draft/2020-12/schema";
     } else if (this.target === "draft-7") {
-      result.$schema = "http://json-schema.org/draft-07/schema#";
+      result2.$schema = "http://json-schema.org/draft-07/schema#";
     } else {
       console.warn(`Invalid target: ${this.target}`);
     }
     if (params.external?.uri) {
-      const id = params.external.registry.get(schema)?.id;
-      if (!id)
+      const id2 = params.external.registry.get(schema)?.id;
+      if (!id2)
         throw new Error("Schema is missing an `id` property");
-      result.$id = params.external.uri(id);
+      result2.$id = params.external.uri(id2);
     }
-    Object.assign(result, root.def);
+    Object.assign(result2, root.def);
     const defs = params.external?.defs ?? {};
     for (const entry of this.seen.entries()) {
       const seen = entry[1];
@@ -13154,14 +13845,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     } else {
       if (Object.keys(defs).length > 0) {
         if (this.target === "draft-2020-12") {
-          result.$defs = defs;
+          result2.$defs = defs;
         } else {
-          result.definitions = defs;
+          result2.definitions = defs;
         }
       }
     }
     try {
-      return JSON.parse(JSON.stringify(result));
+      return JSON.parse(JSON.stringify(result2));
     } catch (_err) {
       throw new Error("Error converting schema to JSON.");
     }
@@ -15548,16 +16239,16 @@ var ReadBuffer = class {
     if (index === -1) {
       return null;
     }
-    const line2 = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
+    const line = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
     this._buffer = this._buffer.subarray(index + 1);
-    return deserializeMessage(line2);
+    return deserializeMessage(line);
   }
   clear() {
     this._buffer = void 0;
   }
 };
-function deserializeMessage(line2) {
-  return JSONRPCMessageSchema.parse(JSON.parse(line2));
+function deserializeMessage(line) {
+  return JSONRPCMessageSchema.parse(JSON.parse(line));
 }
 function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
@@ -15631,14 +16322,12 @@ var StdioServerTransport = class {
 };
 
 // packages/mcp-server/src/doctor.ts
-import { execFile as execFileCallback } from "child_process";
-import fs3 from "fs/promises";
-import path5 from "path";
-import { promisify } from "util";
+import { execFile as execFileCallback } from "node:child_process";
+import { promisify } from "node:util";
 var execFile = promisify(execFileCallback);
-function statusIcon(status) {
-  if (status === "ok") return "OK  ";
-  if (status === "warn") return "WARN";
+function statusIcon(status3) {
+  if (status3 === "ok") return "OK  ";
+  if (status3 === "warn") return "WARN";
   return "FAIL";
 }
 function parseNodeVersion(version2) {
@@ -15655,8 +16344,8 @@ async function runDoctor(config2, version2) {
   const logger = createLogger({ level: "error" });
   checks.push({
     name: "node",
-    status: nodeAtLeast(process.versions.node, 20, 19) ? "ok" : "error",
-    detail: `Node ${process.version} (requires >=20.19.0)`
+    status: nodeAtLeast(process.versions.node, 22, 13) ? "ok" : "error",
+    detail: `Node ${process.version} (requires >=22.13.0)`
   });
   try {
     const { stdout, stderr } = await execFile(config2.codexBin, ["--version"], {
@@ -15690,30 +16379,30 @@ ${stderr}`.trim();
       detail: code === "ENOENT" ? `Codex binary not found: ${config2.codexBin}. Install Codex or set CODEX_NERD_CODEX_BIN.` : `Could not run ${config2.codexBin} --version: ${error2 instanceof Error ? error2.message : String(error2)}`
     });
   }
+  const manager = new SessionManager({ config: config2, logger, clientVersion: version2 });
+  const subagents = new SubagentManager(config2, manager);
   try {
-    await fs3.mkdir(config2.stateDir, { recursive: true });
-    const probe = path5.join(config2.stateDir, `.doctor-${process.pid}`);
-    await fs3.writeFile(probe, "ok", "utf8");
-    await fs3.rm(probe, { force: true });
+    subagents.checkState();
     checks.push({ name: "state_dir", status: "ok", detail: config2.stateDir });
   } catch (error2) {
+    const nerdError = asNerdError(error2);
     checks.push({
       name: "state_dir",
-      status: "warn",
-      detail: `State directory is not writable: ${error2 instanceof Error ? error2.message : String(error2)}`
+      status: "error",
+      detail: `${nerdError.message} ${nerdError.details ?? ""}`
     });
   }
-  let manager = null;
   try {
-    manager = new SessionManager({
-      config: config2,
-      logger,
-      clientVersion: version2
-    });
     const models = await manager.listModels();
+    const authenticated = await manager.checkAccount();
+    checks.push({
+      name: "codex_auth",
+      status: authenticated ? "ok" : "error",
+      detail: authenticated ? "Codex authentication is available or the configured provider does not require it." : "Codex requires authentication. Run codex login."
+    });
     const curated = new Set(MODEL_ROUTING.map((entry) => entry.id));
     const present = new Set(models.models.map((model) => model.id));
-    const missing = [...curated].filter((id) => !present.has(id));
+    const missing = [...curated].filter((id2) => !present.has(id2));
     checks.push({
       name: "codex_app_server",
       status: "ok",
@@ -15722,7 +16411,7 @@ ${stderr}`.trim();
     checks.push({
       name: "model_routing",
       status: missing.length ? "warn" : "ok",
-      detail: missing.length ? `Curated model ids missing from the live catalog: ${missing.join(", ")}. list_models will report routing_stale.` : `Curated routing ids present: ${[...curated].join(", ")}`
+      detail: missing.length ? `Curated model IDs missing from the live catalog: ${missing.join(", ")}. Pass a supported exact ID when spawning.` : `Curated routing ids present: ${[...curated].join(", ")}`
     });
   } catch (error2) {
     const message = error2 instanceof Error ? error2.message : String(error2);
@@ -15733,15 +16422,13 @@ ${stderr}`.trim();
       detail: `Could not initialize Codex app-server: ${message}.${authHint}`
     });
   }
-  if (manager) {
-    const workspace = await manager.doctorWorkspace();
-    checks.push({
-      name: "workspace",
-      status: workspace.workspace ? workspace.gitRoot ? "ok" : "warn" : "error",
-      detail: workspace.workspace ? `${workspace.workspace}${workspace.gitRoot ? ` (git: ${workspace.gitRoot})` : " (not a git repository)"}${workspace.warnings.length ? ` \u2014 ${workspace.warnings.join("; ")}` : ""}` : workspace.warnings.join("; ") || "No workspace could be resolved"
-    });
-    await manager.shutdown().catch(() => void 0);
-  }
+  const workspace2 = await manager.doctorWorkspace();
+  checks.push({
+    name: "workspace",
+    status: workspace2.workspace ? workspace2.gitRoot ? "ok" : "warn" : "error",
+    detail: workspace2.workspace ? `${workspace2.workspace}${workspace2.gitRoot ? ` (git: ${workspace2.gitRoot})` : " (not a git repository)"}${workspace2.warnings.length ? ` \u2014 ${workspace2.warnings.join("; ")}` : ""}` : workspace2.warnings.join("; ") || "No workspace could be resolved"
+  });
+  await subagents.shutdown().catch(() => void 0);
   return {
     ok: checks.every((check2) => check2.status !== "error"),
     version: version2,
@@ -15760,7 +16447,7 @@ function formatDoctorReport(report) {
 }
 
 // packages/mcp-server/src/server.ts
-import { fileURLToPath } from "url";
+import { fileURLToPath } from "node:url";
 
 // node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/external.js
 var external_exports = {};
@@ -16073,8 +16760,8 @@ var ZodError2 = class _ZodError extends Error {
           let i = 0;
           while (i < issue2.path.length) {
             const el = issue2.path[i];
-            const terminal = i === issue2.path.length - 1;
-            if (!terminal) {
+            const terminal2 = i === issue2.path.length - 1;
+            if (!terminal2) {
               curr[el] = curr[el] || { _errors: [] };
             } else {
               curr[el] = curr[el] || { _errors: [] };
@@ -16240,8 +16927,8 @@ function getErrorMap() {
 
 // node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path6, errorMaps, issueData } = params;
-  const fullPath = [...path6, ...issueData.path || []];
+  const { data, path: path7, errorMaps, issueData } = params;
+  const fullPath = [...path7, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -16296,18 +16983,18 @@ var ParseStatus = class _ParseStatus {
     if (this.value !== "aborted")
       this.value = "aborted";
   }
-  static mergeArray(status, results) {
+  static mergeArray(status3, results) {
     const arrayValue = [];
     for (const s of results) {
       if (s.status === "aborted")
         return INVALID;
       if (s.status === "dirty")
-        status.dirty();
+        status3.dirty();
       arrayValue.push(s.value);
     }
-    return { status: status.value, value: arrayValue };
+    return { status: status3.value, value: arrayValue };
   }
-  static async mergeObjectAsync(status, pairs) {
+  static async mergeObjectAsync(status3, pairs) {
     const syncPairs = [];
     for (const pair of pairs) {
       const key = await pair.key;
@@ -16317,9 +17004,9 @@ var ParseStatus = class _ParseStatus {
         value
       });
     }
-    return _ParseStatus.mergeObjectSync(status, syncPairs);
+    return _ParseStatus.mergeObjectSync(status3, syncPairs);
   }
-  static mergeObjectSync(status, pairs) {
+  static mergeObjectSync(status3, pairs) {
     const finalObject = {};
     for (const pair of pairs) {
       const { key, value } = pair;
@@ -16328,14 +17015,14 @@ var ParseStatus = class _ParseStatus {
       if (value.status === "aborted")
         return INVALID;
       if (key.status === "dirty")
-        status.dirty();
+        status3.dirty();
       if (value.status === "dirty")
-        status.dirty();
+        status3.dirty();
       if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
         finalObject[key.value] = value.value;
       }
     }
-    return { status: status.value, value: finalObject };
+    return { status: status3.value, value: finalObject };
   }
 };
 var INVALID = Object.freeze({
@@ -16357,11 +17044,11 @@ var errorUtil;
 
 // node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path6, key) {
+  constructor(parent, value, path7, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path6;
+    this._path = path7;
     this._key = key;
   }
   get path() {
@@ -16375,9 +17062,9 @@ var ParseInputLazyPath = class {
     return this._cachedPath;
   }
 };
-var handleResult = (ctx, result) => {
-  if (isValid(result)) {
-    return { success: true, data: result.value };
+var handleResult = (ctx, result2) => {
+  if (isValid(result2)) {
+    return { success: true, data: result2.value };
   } else {
     if (!ctx.common.issues.length) {
       throw new Error("Validation failed but no issues detected.");
@@ -16448,21 +17135,21 @@ var ZodType2 = class {
     };
   }
   _parseSync(input) {
-    const result = this._parse(input);
-    if (isAsync(result)) {
+    const result2 = this._parse(input);
+    if (isAsync(result2)) {
       throw new Error("Synchronous parse encountered promise.");
     }
-    return result;
+    return result2;
   }
   _parseAsync(input) {
-    const result = this._parse(input);
-    return Promise.resolve(result);
+    const result2 = this._parse(input);
+    return Promise.resolve(result2);
   }
   parse(data, params) {
-    const result = this.safeParse(data, params);
-    if (result.success)
-      return result.data;
-    throw result.error;
+    const result2 = this.safeParse(data, params);
+    if (result2.success)
+      return result2.data;
+    throw result2.error;
   }
   safeParse(data, params) {
     const ctx = {
@@ -16477,8 +17164,8 @@ var ZodType2 = class {
       data,
       parsedType: getParsedType2(data)
     };
-    const result = this._parseSync({ data, path: ctx.path, parent: ctx });
-    return handleResult(ctx, result);
+    const result2 = this._parseSync({ data, path: ctx.path, parent: ctx });
+    return handleResult(ctx, result2);
   }
   "~validate"(data) {
     const ctx = {
@@ -16494,9 +17181,9 @@ var ZodType2 = class {
     };
     if (!this["~standard"].async) {
       try {
-        const result = this._parseSync({ data, path: [], parent: ctx });
-        return isValid(result) ? {
-          value: result.value
+        const result2 = this._parseSync({ data, path: [], parent: ctx });
+        return isValid(result2) ? {
+          value: result2.value
         } : {
           issues: ctx.common.issues
         };
@@ -16510,17 +17197,17 @@ var ZodType2 = class {
         };
       }
     }
-    return this._parseAsync({ data, path: [], parent: ctx }).then((result) => isValid(result) ? {
-      value: result.value
+    return this._parseAsync({ data, path: [], parent: ctx }).then((result2) => isValid(result2) ? {
+      value: result2.value
     } : {
       issues: ctx.common.issues
     });
   }
   async parseAsync(data, params) {
-    const result = await this.safeParseAsync(data, params);
-    if (result.success)
-      return result.data;
-    throw result.error;
+    const result2 = await this.safeParseAsync(data, params);
+    if (result2.success)
+      return result2.data;
+    throw result2.error;
   }
   async safeParseAsync(data, params) {
     const ctx = {
@@ -16536,8 +17223,8 @@ var ZodType2 = class {
       parsedType: getParsedType2(data)
     };
     const maybeAsyncResult = this._parse({ data, path: ctx.path, parent: ctx });
-    const result = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
-    return handleResult(ctx, result);
+    const result2 = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
+    return handleResult(ctx, result2);
   }
   refine(check2, message) {
     const getIssueProperties = (val) => {
@@ -16550,13 +17237,13 @@ var ZodType2 = class {
       }
     };
     return this._refinement((val, ctx) => {
-      const result = check2(val);
+      const result2 = check2(val);
       const setError = () => ctx.addIssue({
         code: ZodIssueCode.custom,
         ...getIssueProperties(val)
       });
-      if (typeof Promise !== "undefined" && result instanceof Promise) {
-        return result.then((data) => {
+      if (typeof Promise !== "undefined" && result2 instanceof Promise) {
+        return result2.then((data) => {
           if (!data) {
             setError();
             return false;
@@ -16565,7 +17252,7 @@ var ZodType2 = class {
           }
         });
       }
-      if (!result) {
+      if (!result2) {
         setError();
         return false;
       } else {
@@ -16795,7 +17482,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
       });
       return INVALID;
     }
-    const status = new ParseStatus();
+    const status3 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -16809,7 +17496,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "max") {
         if (input.data.length > check2.value) {
@@ -16822,7 +17509,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "length") {
         const tooBig = input.data.length > check2.value;
@@ -16848,7 +17535,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
               message: check2.message
             });
           }
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "email") {
         if (!emailRegex.test(input.data)) {
@@ -16858,7 +17545,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "emoji") {
         if (!emojiRegex) {
@@ -16871,7 +17558,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "uuid") {
         if (!uuidRegex.test(input.data)) {
@@ -16881,7 +17568,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "nanoid") {
         if (!nanoidRegex.test(input.data)) {
@@ -16891,7 +17578,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "cuid") {
         if (!cuidRegex.test(input.data)) {
@@ -16901,7 +17588,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "cuid2") {
         if (!cuid2Regex.test(input.data)) {
@@ -16911,7 +17598,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "ulid") {
         if (!ulidRegex.test(input.data)) {
@@ -16921,7 +17608,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "url") {
         try {
@@ -16933,7 +17620,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "regex") {
         check2.regex.lastIndex = 0;
@@ -16945,7 +17632,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "trim") {
         input.data = input.data.trim();
@@ -16957,7 +17644,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: { includes: check2.value, position: check2.position },
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "toLowerCase") {
         input.data = input.data.toLowerCase();
@@ -16971,7 +17658,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: { startsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "endsWith") {
         if (!input.data.endsWith(check2.value)) {
@@ -16981,7 +17668,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: { endsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "datetime") {
         const regex = datetimeRegex(check2);
@@ -16992,7 +17679,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: "datetime",
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "date") {
         const regex = dateRegex;
@@ -17003,7 +17690,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: "date",
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "time") {
         const regex = timeRegex(check2);
@@ -17014,7 +17701,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             validation: "time",
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "duration") {
         if (!durationRegex.test(input.data)) {
@@ -17024,7 +17711,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "ip") {
         if (!isValidIP(input.data, check2.version)) {
@@ -17034,7 +17721,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "jwt") {
         if (!isValidJWT2(input.data, check2.alg)) {
@@ -17044,7 +17731,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "cidr") {
         if (!isValidCidr(input.data, check2.version)) {
@@ -17054,7 +17741,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "base64") {
         if (!base64Regex.test(input.data)) {
@@ -17064,7 +17751,7 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "base64url") {
         if (!base64urlRegex.test(input.data)) {
@@ -17074,13 +17761,13 @@ var ZodString2 = class _ZodString2 extends ZodType2 {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input.data };
+    return { status: status3.value, value: input.data };
   }
   _regex(regex, validation, message) {
     return this.refinement((data) => regex.test(data), {
@@ -17356,7 +18043,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
       return INVALID;
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status3 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "int") {
         if (!util.isInteger(input.data)) {
@@ -17367,7 +18054,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             received: "float",
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
@@ -17381,7 +18068,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
@@ -17395,7 +18082,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (floatSafeRemainder2(input.data, check2.value) !== 0) {
@@ -17405,7 +18092,7 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "finite") {
         if (!Number.isFinite(input.data)) {
@@ -17414,13 +18101,13 @@ var ZodNumber2 = class _ZodNumber extends ZodType2 {
             code: ZodIssueCode.not_finite,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input.data };
+    return { status: status3.value, value: input.data };
   }
   gte(value, message) {
     return this.setLimit("min", value, true, errorUtil.toString(message));
@@ -17585,7 +18272,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType2 {
       return this._getInvalidInput(input);
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status3 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
@@ -17598,7 +18285,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType2 {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
@@ -17611,7 +18298,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType2 {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (input.data % check2.value !== BigInt(0)) {
@@ -17621,13 +18308,13 @@ var ZodBigInt = class _ZodBigInt extends ZodType2 {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status3.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input.data };
+    return { status: status3.value, value: input.data };
   }
   _getInvalidInput(input) {
     const ctx = this._getOrReturnCtx(input);
@@ -17785,7 +18472,7 @@ var ZodDate = class _ZodDate extends ZodType2 {
       });
       return INVALID;
     }
-    const status = new ParseStatus();
+    const status3 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -17799,7 +18486,7 @@ var ZodDate = class _ZodDate extends ZodType2 {
             minimum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (check2.kind === "max") {
         if (input.data.getTime() > check2.value) {
@@ -17812,14 +18499,14 @@ var ZodDate = class _ZodDate extends ZodType2 {
             maximum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status3.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
     return {
-      status: status.value,
+      status: status3.value,
       value: new Date(input.data.getTime())
     };
   }
@@ -18005,7 +18692,7 @@ ZodVoid.create = (params) => {
 };
 var ZodArray2 = class _ZodArray extends ZodType2 {
   _parse(input) {
-    const { ctx, status } = this._processInputParams(input);
+    const { ctx, status: status3 } = this._processInputParams(input);
     const def = this._def;
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
@@ -18028,7 +18715,7 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
           exact: true,
           message: def.exactLength.message
         });
-        status.dirty();
+        status3.dirty();
       }
     }
     if (def.minLength !== null) {
@@ -18041,7 +18728,7 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
           exact: false,
           message: def.minLength.message
         });
-        status.dirty();
+        status3.dirty();
       }
     }
     if (def.maxLength !== null) {
@@ -18054,20 +18741,20 @@ var ZodArray2 = class _ZodArray extends ZodType2 {
           exact: false,
           message: def.maxLength.message
         });
-        status.dirty();
+        status3.dirty();
       }
     }
     if (ctx.common.async) {
       return Promise.all([...ctx.data].map((item, i) => {
         return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i));
-      })).then((result2) => {
-        return ParseStatus.mergeArray(status, result2);
+      })).then((result3) => {
+        return ParseStatus.mergeArray(status3, result3);
       });
     }
-    const result = [...ctx.data].map((item, i) => {
+    const result2 = [...ctx.data].map((item, i) => {
       return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i));
     });
-    return ParseStatus.mergeArray(status, result);
+    return ParseStatus.mergeArray(status3, result2);
   }
   get element() {
     return this._def.type;
@@ -18156,7 +18843,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       });
       return INVALID;
     }
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     const { shape, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
@@ -18191,7 +18878,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
             code: ZodIssueCode.unrecognized_keys,
             keys: extraKeys
           });
-          status.dirty();
+          status3.dirty();
         }
       } else if (unknownKeys === "strip") {
       } else {
@@ -18225,10 +18912,10 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
         }
         return syncPairs;
       }).then((syncPairs) => {
-        return ParseStatus.mergeObjectSync(status, syncPairs);
+        return ParseStatus.mergeObjectSync(status3, syncPairs);
       });
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status3, pairs);
     }
   }
   get shape() {
@@ -18473,18 +19160,18 @@ var ZodUnion2 = class extends ZodType2 {
     const { ctx } = this._processInputParams(input);
     const options = this._def.options;
     function handleResults(results) {
-      for (const result of results) {
-        if (result.result.status === "valid") {
-          return result.result;
+      for (const result2 of results) {
+        if (result2.result.status === "valid") {
+          return result2.result;
         }
       }
-      for (const result of results) {
-        if (result.result.status === "dirty") {
-          ctx.common.issues.push(...result.ctx.common.issues);
-          return result.result;
+      for (const result2 of results) {
+        if (result2.result.status === "dirty") {
+          ctx.common.issues.push(...result2.ctx.common.issues);
+          return result2.result;
         }
       }
-      const unionErrors = results.map((result) => new ZodError2(result.ctx.common.issues));
+      const unionErrors = results.map((result2) => new ZodError2(result2.ctx.common.issues));
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_union,
         unionErrors
@@ -18522,15 +19209,15 @@ var ZodUnion2 = class extends ZodType2 {
           },
           parent: null
         };
-        const result = option._parseSync({
+        const result2 = option._parseSync({
           data: ctx.data,
           path: ctx.path,
           parent: childCtx
         });
-        if (result.status === "valid") {
-          return result;
-        } else if (result.status === "dirty" && !dirty) {
-          dirty = { result, ctx: childCtx };
+        if (result2.status === "valid") {
+          return result2;
+        } else if (result2.status === "dirty" && !dirty) {
+          dirty = { result: result2, ctx: childCtx };
         }
         if (childCtx.common.issues.length) {
           issues.push(childCtx.common.issues);
@@ -18706,7 +19393,7 @@ function mergeValues2(a, b) {
 }
 var ZodIntersection2 = class extends ZodType2 {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     const handleParsed = (parsedLeft, parsedRight) => {
       if (isAborted(parsedLeft) || isAborted(parsedRight)) {
         return INVALID;
@@ -18719,9 +19406,9 @@ var ZodIntersection2 = class extends ZodType2 {
         return INVALID;
       }
       if (isDirty(parsedLeft) || isDirty(parsedRight)) {
-        status.dirty();
+        status3.dirty();
       }
-      return { status: status.value, value: merged.data };
+      return { status: status3.value, value: merged.data };
     };
     if (ctx.common.async) {
       return Promise.all([
@@ -18759,7 +19446,7 @@ ZodIntersection2.create = (left, right, params) => {
 };
 var ZodTuple = class _ZodTuple extends ZodType2 {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -18787,7 +19474,7 @@ var ZodTuple = class _ZodTuple extends ZodType2 {
         exact: false,
         type: "array"
       });
-      status.dirty();
+      status3.dirty();
     }
     const items = [...ctx.data].map((item, itemIndex) => {
       const schema = this._def.items[itemIndex] || this._def.rest;
@@ -18797,10 +19484,10 @@ var ZodTuple = class _ZodTuple extends ZodType2 {
     }).filter((x) => !!x);
     if (ctx.common.async) {
       return Promise.all(items).then((results) => {
-        return ParseStatus.mergeArray(status, results);
+        return ParseStatus.mergeArray(status3, results);
       });
     } else {
-      return ParseStatus.mergeArray(status, items);
+      return ParseStatus.mergeArray(status3, items);
     }
   }
   get items() {
@@ -18832,7 +19519,7 @@ var ZodRecord2 = class _ZodRecord extends ZodType2 {
     return this._def.valueType;
   }
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.object) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -18852,9 +19539,9 @@ var ZodRecord2 = class _ZodRecord extends ZodType2 {
       });
     }
     if (ctx.common.async) {
-      return ParseStatus.mergeObjectAsync(status, pairs);
+      return ParseStatus.mergeObjectAsync(status3, pairs);
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status3, pairs);
     }
   }
   get element() {
@@ -18885,7 +19572,7 @@ var ZodMap = class extends ZodType2 {
     return this._def.valueType;
   }
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.map) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -18912,11 +19599,11 @@ var ZodMap = class extends ZodType2 {
             return INVALID;
           }
           if (key.status === "dirty" || value.status === "dirty") {
-            status.dirty();
+            status3.dirty();
           }
           finalMap.set(key.value, value.value);
         }
-        return { status: status.value, value: finalMap };
+        return { status: status3.value, value: finalMap };
       });
     } else {
       const finalMap = /* @__PURE__ */ new Map();
@@ -18927,11 +19614,11 @@ var ZodMap = class extends ZodType2 {
           return INVALID;
         }
         if (key.status === "dirty" || value.status === "dirty") {
-          status.dirty();
+          status3.dirty();
         }
         finalMap.set(key.value, value.value);
       }
-      return { status: status.value, value: finalMap };
+      return { status: status3.value, value: finalMap };
     }
   }
 };
@@ -18945,7 +19632,7 @@ ZodMap.create = (keyType, valueType, params) => {
 };
 var ZodSet = class _ZodSet extends ZodType2 {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.set) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -18965,7 +19652,7 @@ var ZodSet = class _ZodSet extends ZodType2 {
           exact: false,
           message: def.minSize.message
         });
-        status.dirty();
+        status3.dirty();
       }
     }
     if (def.maxSize !== null) {
@@ -18978,7 +19665,7 @@ var ZodSet = class _ZodSet extends ZodType2 {
           exact: false,
           message: def.maxSize.message
         });
-        status.dirty();
+        status3.dirty();
       }
     }
     const valueType = this._def.valueType;
@@ -18988,10 +19675,10 @@ var ZodSet = class _ZodSet extends ZodType2 {
         if (element.status === "aborted")
           return INVALID;
         if (element.status === "dirty")
-          status.dirty();
+          status3.dirty();
         parsedSet.add(element.value);
       }
-      return { status: status.value, value: parsedSet };
+      return { status: status3.value, value: parsedSet };
     }
     const elements = [...ctx.data.values()].map((item, i) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i)));
     if (ctx.common.async) {
@@ -19075,9 +19762,9 @@ var ZodFunction = class _ZodFunction extends ZodType2 {
           error2.addIssue(makeArgsIssue(args, e));
           throw error2;
         });
-        const result = await Reflect.apply(fn, this, parsedArgs);
-        const parsedReturns = await me._def.returns._def.type.parseAsync(result, params).catch((e) => {
-          error2.addIssue(makeReturnsIssue(result, e));
+        const result2 = await Reflect.apply(fn, this, parsedArgs);
+        const parsedReturns = await me._def.returns._def.type.parseAsync(result2, params).catch((e) => {
+          error2.addIssue(makeReturnsIssue(result2, e));
           throw error2;
         });
         return parsedReturns;
@@ -19089,10 +19776,10 @@ var ZodFunction = class _ZodFunction extends ZodType2 {
         if (!parsedArgs.success) {
           throw new ZodError2([makeArgsIssue(args, parsedArgs.error)]);
         }
-        const result = Reflect.apply(fn, this, parsedArgs.data);
-        const parsedReturns = me._def.returns.safeParse(result, params);
+        const result2 = Reflect.apply(fn, this, parsedArgs.data);
+        const parsedReturns = me._def.returns.safeParse(result2, params);
         if (!parsedReturns.success) {
-          throw new ZodError2([makeReturnsIssue(result, parsedReturns.error)]);
+          throw new ZodError2([makeReturnsIssue(result2, parsedReturns.error)]);
         }
         return parsedReturns.data;
       });
@@ -19322,15 +20009,15 @@ var ZodEffects = class extends ZodType2 {
     return this._def.schema._def.typeName === ZodFirstPartyTypeKind.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
   }
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     const effect = this._def.effect || null;
     const checkCtx = {
       addIssue: (arg) => {
         addIssueToContext(ctx, arg);
         if (arg.fatal) {
-          status.abort();
+          status3.abort();
         } else {
-          status.dirty();
+          status3.dirty();
         }
       },
       get path() {
@@ -19342,45 +20029,45 @@ var ZodEffects = class extends ZodType2 {
       const processed = effect.transform(ctx.data, checkCtx);
       if (ctx.common.async) {
         return Promise.resolve(processed).then(async (processed2) => {
-          if (status.value === "aborted")
+          if (status3.value === "aborted")
             return INVALID;
-          const result = await this._def.schema._parseAsync({
+          const result2 = await this._def.schema._parseAsync({
             data: processed2,
             path: ctx.path,
             parent: ctx
           });
-          if (result.status === "aborted")
+          if (result2.status === "aborted")
             return INVALID;
-          if (result.status === "dirty")
-            return DIRTY(result.value);
-          if (status.value === "dirty")
-            return DIRTY(result.value);
-          return result;
+          if (result2.status === "dirty")
+            return DIRTY(result2.value);
+          if (status3.value === "dirty")
+            return DIRTY(result2.value);
+          return result2;
         });
       } else {
-        if (status.value === "aborted")
+        if (status3.value === "aborted")
           return INVALID;
-        const result = this._def.schema._parseSync({
+        const result2 = this._def.schema._parseSync({
           data: processed,
           path: ctx.path,
           parent: ctx
         });
-        if (result.status === "aborted")
+        if (result2.status === "aborted")
           return INVALID;
-        if (result.status === "dirty")
-          return DIRTY(result.value);
-        if (status.value === "dirty")
-          return DIRTY(result.value);
-        return result;
+        if (result2.status === "dirty")
+          return DIRTY(result2.value);
+        if (status3.value === "dirty")
+          return DIRTY(result2.value);
+        return result2;
       }
     }
     if (effect.type === "refinement") {
       const executeRefinement = (acc) => {
-        const result = effect.refinement(acc, checkCtx);
+        const result2 = effect.refinement(acc, checkCtx);
         if (ctx.common.async) {
-          return Promise.resolve(result);
+          return Promise.resolve(result2);
         }
-        if (result instanceof Promise) {
+        if (result2 instanceof Promise) {
           throw new Error("Async refinement encountered during synchronous parse operation. Use .parseAsync instead.");
         }
         return acc;
@@ -19394,17 +20081,17 @@ var ZodEffects = class extends ZodType2 {
         if (inner.status === "aborted")
           return INVALID;
         if (inner.status === "dirty")
-          status.dirty();
+          status3.dirty();
         executeRefinement(inner.value);
-        return { status: status.value, value: inner.value };
+        return { status: status3.value, value: inner.value };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((inner) => {
           if (inner.status === "aborted")
             return INVALID;
           if (inner.status === "dirty")
-            status.dirty();
+            status3.dirty();
           return executeRefinement(inner.value).then(() => {
-            return { status: status.value, value: inner.value };
+            return { status: status3.value, value: inner.value };
           });
         });
       }
@@ -19418,18 +20105,18 @@ var ZodEffects = class extends ZodType2 {
         });
         if (!isValid(base))
           return INVALID;
-        const result = effect.transform(base.value, checkCtx);
-        if (result instanceof Promise) {
+        const result2 = effect.transform(base.value, checkCtx);
+        if (result2 instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
         }
-        return { status: status.value, value: result };
+        return { status: status3.value, value: result2 };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
           if (!isValid(base))
             return INVALID;
-          return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
-            status: status.value,
-            value: result
+          return Promise.resolve(effect.transform(base.value, checkCtx)).then((result2) => ({
+            status: status3.value,
+            value: result2
           }));
         });
       }
@@ -19526,18 +20213,18 @@ var ZodCatch2 = class extends ZodType2 {
         issues: []
       }
     };
-    const result = this._def.innerType._parse({
+    const result2 = this._def.innerType._parse({
       data: newCtx.data,
       path: newCtx.path,
       parent: {
         ...newCtx
       }
     });
-    if (isAsync(result)) {
-      return result.then((result2) => {
+    if (isAsync(result2)) {
+      return result2.then((result3) => {
         return {
           status: "valid",
-          value: result2.status === "valid" ? result2.value : this._def.catchValue({
+          value: result3.status === "valid" ? result3.value : this._def.catchValue({
             get error() {
               return new ZodError2(newCtx.common.issues);
             },
@@ -19548,7 +20235,7 @@ var ZodCatch2 = class extends ZodType2 {
     } else {
       return {
         status: "valid",
-        value: result.status === "valid" ? result.value : this._def.catchValue({
+        value: result2.status === "valid" ? result2.value : this._def.catchValue({
           get error() {
             return new ZodError2(newCtx.common.issues);
           },
@@ -19607,7 +20294,7 @@ var ZodBranded = class extends ZodType2 {
 };
 var ZodPipeline = class _ZodPipeline extends ZodType2 {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status3, ctx } = this._processInputParams(input);
     if (ctx.common.async) {
       const handleAsync = async () => {
         const inResult = await this._def.in._parseAsync({
@@ -19618,7 +20305,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType2 {
         if (inResult.status === "aborted")
           return INVALID;
         if (inResult.status === "dirty") {
-          status.dirty();
+          status3.dirty();
           return DIRTY(inResult.value);
         } else {
           return this._def.out._parseAsync({
@@ -19638,7 +20325,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType2 {
       if (inResult.status === "aborted")
         return INVALID;
       if (inResult.status === "dirty") {
-        status.dirty();
+        status3.dirty();
         return {
           status: "dirty",
           value: inResult.value
@@ -19662,14 +20349,14 @@ var ZodPipeline = class _ZodPipeline extends ZodType2 {
 };
 var ZodReadonly2 = class extends ZodType2 {
   _parse(input) {
-    const result = this._def.innerType._parse(input);
+    const result2 = this._def.innerType._parse(input);
     const freeze = (data) => {
       if (isValid(data)) {
         data.value = Object.freeze(data.value);
       }
       return data;
     };
-    return isAsync(result) ? result.then((data) => freeze(data)) : freeze(result);
+    return isAsync(result2) ? result2.then((data) => freeze(data)) : freeze(result2);
   }
   unwrap() {
     return this._def.innerType;
@@ -19868,21 +20555,21 @@ function objectFromShape(shape) {
 }
 function safeParse3(schema, data) {
   if (isZ4Schema(schema)) {
-    const result2 = safeParse(schema, data);
-    return result2;
+    const result3 = safeParse(schema, data);
+    return result3;
   }
   const v3Schema = schema;
-  const result = v3Schema.safeParse(data);
-  return result;
+  const result2 = v3Schema.safeParse(data);
+  return result2;
 }
 async function safeParseAsync3(schema, data) {
   if (isZ4Schema(schema)) {
-    const result2 = await safeParseAsync(schema, data);
-    return result2;
+    const result3 = await safeParseAsync(schema, data);
+    return result3;
   }
   const v3Schema = schema;
-  const result = await v3Schema.safeParseAsync(data);
-  return result;
+  const result2 = await v3Schema.safeParseAsync(data);
+  return result2;
 }
 function getObjectShape(schema) {
   if (!schema)
@@ -19933,11 +20620,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path6) {
-  if (path6.length === 0) {
+function getDotPath(path7) {
+  if (path7.length === 0) {
     return "object root";
   }
-  return path6.reduce((acc, seg, index) => {
+  return path7.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -20010,8 +20697,8 @@ function getLiteralValue(schema) {
 }
 
 // node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@3.25.76/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
-function isTerminal(status) {
-  return status === "completed" || status === "failed" || status === "cancelled";
+function isTerminal(status3) {
+  return status3 === "completed" || status3 === "failed" || status3 === "cancelled";
 }
 
 // node_modules/.pnpm/zod-to-json-schema@3.25.2_zod@3.25.76/node_modules/zod-to-json-schema/dist/esm/Options.js
@@ -20524,14 +21211,14 @@ function escapeLiteralCheckValue(literal2, refs) {
 }
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
 function escapeNonAlphaNumeric(source) {
-  let result = "";
+  let result2 = "";
   for (let i = 0; i < source.length; i++) {
     if (!ALPHA_NUMERIC.has(source[i])) {
-      result += "\\";
+      result2 += "\\";
     }
-    result += source[i];
+    result2 += source[i];
   }
-  return result;
+  return result2;
 }
 function addFormat(schema, value, message, refs) {
   if (schema.format || schema.anyOf?.some((x) => x.format)) {
@@ -20928,7 +21615,7 @@ function parseNumberDef(def, refs) {
 // node_modules/.pnpm/zod-to-json-schema@3.25.2_zod@3.25.76/node_modules/zod-to-json-schema/dist/esm/parsers/object.js
 function parseObjectDef(def, refs) {
   const forceOptionalIntoNullable = refs.target === "openAi";
-  const result = {
+  const result2 = {
     type: "object",
     properties: {}
   };
@@ -20957,19 +21644,19 @@ function parseObjectDef(def, refs) {
     if (parsedDef === void 0) {
       continue;
     }
-    result.properties[propName] = parsedDef;
+    result2.properties[propName] = parsedDef;
     if (!propOptional) {
       required2.push(propName);
     }
   }
   if (required2.length) {
-    result.required = required2;
+    result2.required = required2;
   }
   const additionalProperties = decideAdditionalProperties(def, refs);
   if (additionalProperties !== void 0) {
-    result.additionalProperties = additionalProperties;
+    result2.additionalProperties = additionalProperties;
   }
-  return result;
+  return result2;
 }
 function decideAdditionalProperties(def, refs) {
   if (def.catchall._def.typeName !== "ZodNever") {
@@ -21333,11 +22020,11 @@ function getMethodLiteral(schema) {
   return value;
 }
 function parseWithCompat(schema, data) {
-  const result = safeParse3(schema, data);
-  if (!result.success) {
-    throw result.error;
+  const result2 = safeParse3(schema, data);
+  if (!result2.success) {
+    throw result2.error;
   }
-  return result.data;
+  return result2.data;
 }
 
 // node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@3.25.76/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
@@ -21418,12 +22105,12 @@ var Protocol = class {
             return await handleTaskResult();
           }
           if (isTerminal(task.status)) {
-            const result = await this._taskStore.getTaskResult(taskId, extra.sessionId);
+            const result2 = await this._taskStore.getTaskResult(taskId, extra.sessionId);
             this._clearTaskQueue(taskId, extra.sessionId);
             return {
-              ...result,
+              ...result2,
               _meta: {
-                ...result._meta,
+                ...result2._meta,
                 [RELATED_TASK_META_KEY]: {
                   taskId
                 }
@@ -21667,12 +22354,12 @@ var Protocol = class {
       if (taskCreationParams) {
         this.assertTaskHandlerCapability(request.method);
       }
-    }).then(() => handler(request, fullExtra)).then(async (result) => {
+    }).then(() => handler(request, fullExtra)).then(async (result2) => {
       if (abortController.signal.aborted) {
         return;
       }
       const response = {
-        result,
+        result: result2,
         jsonrpc: "2.0",
         id: request.id
       };
@@ -21758,9 +22445,9 @@ var Protocol = class {
     this._cleanupTimeout(messageId);
     let isTaskResponse = false;
     if (isJSONRPCResultResponse(response) && response.result && typeof response.result === "object") {
-      const result = response.result;
-      if (result.task && typeof result.task === "object") {
-        const task = result.task;
+      const result2 = response.result;
+      if (result2.task && typeof result2.task === "object") {
+        const task = result2.task;
         if (typeof task.taskId === "string") {
           isTaskResponse = true;
           this._taskProgressTokens.set(task.taskId, messageId);
@@ -21817,8 +22504,8 @@ var Protocol = class {
     const { task } = options ?? {};
     if (!task) {
       try {
-        const result = await this.request(request, resultSchema, options);
-        yield { type: "result", result };
+        const result2 = await this.request(request, resultSchema, options);
+        yield { type: "result", result: result2 };
       } catch (error2) {
         yield {
           type: "error",
@@ -21841,8 +22528,8 @@ var Protocol = class {
         yield { type: "taskStatus", task: task2 };
         if (isTerminal(task2.status)) {
           if (task2.status === "completed") {
-            const result = await this.getTaskResult({ taskId }, resultSchema, options);
-            yield { type: "result", result };
+            const result2 = await this.getTaskResult({ taskId }, resultSchema, options);
+            yield { type: "result", result: result2 };
           } else if (task2.status === "failed") {
             yield {
               type: "error",
@@ -21857,8 +22544,8 @@ var Protocol = class {
           return;
         }
         if (task2.status === "input_required") {
-          const result = await this.getTaskResult({ taskId }, resultSchema, options);
-          yield { type: "result", result };
+          const result2 = await this.getTaskResult({ taskId }, resultSchema, options);
+          yield { type: "result", result: result2 };
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
@@ -22253,8 +22940,8 @@ var Protocol = class {
         }
         return task;
       },
-      storeTaskResult: async (taskId, status, result) => {
-        await taskStore.storeTaskResult(taskId, status, result, sessionId);
+      storeTaskResult: async (taskId, status3, result2) => {
+        await taskStore.storeTaskResult(taskId, status3, result2, sessionId);
         const task = await taskStore.getTask(taskId, sessionId);
         if (task) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -22270,15 +22957,15 @@ var Protocol = class {
       getTaskResult: (taskId) => {
         return taskStore.getTaskResult(taskId, sessionId);
       },
-      updateTaskStatus: async (taskId, status, statusMessage) => {
+      updateTaskStatus: async (taskId, status3, statusMessage) => {
         const task = await taskStore.getTask(taskId, sessionId);
         if (!task) {
           throw new McpError(ErrorCode.InvalidParams, `Task "${taskId}" not found - it may have been cleaned up`);
         }
         if (isTerminal(task.status)) {
-          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task.status}" to "${status}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
+          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task.status}" to "${status3}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
         }
-        await taskStore.updateTaskStatus(taskId, status, statusMessage, sessionId);
+        await taskStore.updateTaskStatus(taskId, status3, statusMessage, sessionId);
         const updatedTask = await taskStore.getTask(taskId, sessionId);
         if (updatedTask) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -22301,20 +22988,20 @@ function isPlainObject2(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function mergeCapabilities(base, additional) {
-  const result = { ...base };
+  const result2 = { ...base };
   for (const key in additional) {
     const k = key;
     const addValue = additional[k];
     if (addValue === void 0)
       continue;
-    const baseValue = result[k];
+    const baseValue = result2[k];
     if (isPlainObject2(baseValue) && isPlainObject2(addValue)) {
-      result[k] = { ...baseValue, ...addValue };
+      result2[k] = { ...baseValue, ...addValue };
     } else {
-      result[k] = addValue;
+      result2[k] = addValue;
     }
   }
-  return result;
+  return result2;
 }
 
 // node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@3.25.76/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
@@ -22473,7 +23160,7 @@ var ExperimentalServerTasks = class {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -22712,16 +23399,16 @@ var Server = class extends Protocol {
           throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call request: ${errorMessage}`);
         }
         const { params } = validatedRequest.data;
-        const result = await Promise.resolve(handler(request, extra));
+        const result2 = await Promise.resolve(handler(request, extra));
         if (params.task) {
-          const taskValidationResult = safeParse3(CreateTaskResultSchema, result);
+          const taskValidationResult = safeParse3(CreateTaskResultSchema, result2);
           if (!taskValidationResult.success) {
             const errorMessage = taskValidationResult.error instanceof Error ? taskValidationResult.error.message : String(taskValidationResult.error);
             throw new McpError(ErrorCode.InvalidParams, `Invalid task creation result: ${errorMessage}`);
           }
           return taskValidationResult.data;
         }
-        const validationResult = safeParse3(CallToolResultSchema, result);
+        const validationResult = safeParse3(CallToolResultSchema, result2);
         if (!validationResult.success) {
           const errorMessage = validationResult.error instanceof Error ? validationResult.error.message : String(validationResult.error);
           throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call result: ${errorMessage}`);
@@ -22898,7 +23585,7 @@ var Server = class extends Protocol {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -22930,11 +23617,11 @@ var Server = class extends Protocol {
           throw new Error("Client does not support form elicitation.");
         }
         const formParams = params.mode === "form" ? params : { ...params, mode: "form" };
-        const result = await this.request({ method: "elicitation/create", params: formParams }, ElicitResultSchema, options);
-        if (result.action === "accept" && result.content && formParams.requestedSchema) {
+        const result2 = await this.request({ method: "elicitation/create", params: formParams }, ElicitResultSchema, options);
+        if (result2.action === "accept" && result2.content && formParams.requestedSchema) {
           try {
             const validator = this._jsonSchemaValidator.getValidator(formParams.requestedSchema);
-            const validationResult = validator(result.content);
+            const validationResult = validator(result2.content);
             if (!validationResult.valid) {
               throw new McpError(ErrorCode.InvalidParams, `Elicitation response content does not match requested schema: ${validationResult.errorMessage}`);
             }
@@ -22945,7 +23632,7 @@ var Server = class extends Protocol {
             throw new McpError(ErrorCode.InternalError, `Error validating elicitation response: ${error2 instanceof Error ? error2.message : String(error2)}`);
           }
         }
-        return result;
+        return result2;
       }
     }
   }
@@ -23071,9 +23758,9 @@ function issueToolNameWarning(name, warnings) {
   }
 }
 function validateAndWarnToolName(name) {
-  const result = validateToolName(name);
-  issueToolNameWarning(name, result.warnings);
-  return result.isValid;
+  const result2 = validateToolName(name);
+  issueToolNameWarning(name, result2.warnings);
+  return result2.isValid;
 }
 
 // node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@3.25.76/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/mcp-server.js
@@ -23241,12 +23928,12 @@ var McpServer = class {
           return await this.handleAutomaticTaskPolling(tool, request, extra);
         }
         const args = await this.validateToolInput(tool, request.params.arguments, request.params.name);
-        const result = await this.executeToolHandler(tool, args, extra);
+        const result2 = await this.executeToolHandler(tool, args, extra);
         if (isTaskRequest) {
-          return result;
+          return result2;
         }
-        await this.validateToolOutput(tool, result, request.params.name);
-        return result;
+        await this.validateToolOutput(tool, result2, request.params.name);
+        return result2;
       } catch (error2) {
         if (error2 instanceof McpError) {
           if (error2.code === ErrorCode.UrlElicitationRequired) {
@@ -23298,21 +23985,21 @@ var McpServer = class {
   /**
    * Validates tool output against the tool's output schema.
    */
-  async validateToolOutput(tool, result, toolName) {
+  async validateToolOutput(tool, result2, toolName) {
     if (!tool.outputSchema) {
       return;
     }
-    if (!("content" in result)) {
+    if (!("content" in result2)) {
       return;
     }
-    if (result.isError) {
+    if (result2.isError) {
       return;
     }
-    if (!result.structuredContent) {
+    if (!result2.structuredContent) {
       throw new McpError(ErrorCode.InvalidParams, `Output validation error: Tool ${toolName} has an output schema but no structured content was provided`);
     }
     const outputObj = normalizeObjectSchema(tool.outputSchema);
-    const parseResult = await safeParseAsync3(outputObj, result.structuredContent);
+    const parseResult = await safeParseAsync3(outputObj, result2.structuredContent);
     if (!parseResult.success) {
       const error2 = "error" in parseResult ? parseResult.error : "Unknown error";
       const errorMessage = getParseErrorMessage(error2);
@@ -23456,8 +24143,8 @@ var McpServer = class {
         if (!template.resourceTemplate.listCallback) {
           continue;
         }
-        const result = await template.resourceTemplate.listCallback(extra);
-        for (const resource of result.resources) {
+        const result2 = await template.resourceTemplate.listCallback(extra);
+        for (const resource of result2.resources) {
           templateResources.push({
             ...template.metadata,
             // the defined resource metadata should override the template metadata if present
@@ -23940,8 +24627,8 @@ var PROMPT_ARGS = {
   constraints: external_exports.string().optional().describe("Newline-separated hard constraints.")
 };
 function promptText(args) {
-  const criteria = (args.acceptance_criteria ?? "").split("\n").map((line2) => line2.trim()).filter(Boolean);
-  const constraints = (args.constraints ?? "").split("\n").map((line2) => line2.trim()).filter(Boolean);
+  const criteria = (args.acceptance_criteria ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const constraints = (args.constraints ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
   const assignment = buildTaskPrompt({
     task: args.task,
     ...criteria.length ? { acceptanceCriteria: criteria } : {},
@@ -23950,18 +24637,14 @@ function promptText(args) {
   const workspaceLine = args.workspace ? `Workspace: ${args.workspace}
 
 ` : "";
-  return `Delegate this assignment to a Codex session.
+  return `Delegate this assignment to a Codex subagent.
 
-${workspaceLine}1. Call codex_start_session with the workspace. Use model "sol" unless the task is clearly mechanical (use "terra") or genuinely hard (use "astra").
-2. Call codex_send_task with:
-${assignment.split("\n").map((line2) => `   ${line2}`).join("\n")}
-3. Call codex_wait_for_turn. If it returns running, inspect progress and call it again. Do not assume success on timeout.
-4. Verify the claimed result yourself before reporting back. Read get_changes for the actual diff and re-run the key commands.
+${workspaceLine}1. Call spawn_subagent${args.readOnly ? ' with access "read-only"' : ""}. Use model "sol" unless the task is clearly mechanical (use "terra") or genuinely hard (use "astra"). Pass this as task:
+${assignment.split("\n").map((line) => `   ${line}`).join("\n")}
+2. Call wait_subagent with the returned subagent_id. If it returns running, inspect progress and call it again.
+3. Verify the result before reporting back. Inspect the workspace diff and re-run the key commands.
 
-${args.emphasis}
-
-Model routing:
-${modelRoutingTable()}`;
+${args.emphasis}`;
 }
 function registerPrompts(server) {
   server.registerPrompt(
@@ -24001,6 +24684,7 @@ function registerPrompts(server) {
             type: "text",
             text: promptText({
               ...args,
+              readOnly: true,
               emphasis: "Ask for findings ordered by severity, file:line references, the failure scenario, and a suggested fix. Refuse vague style opinions."
             })
           }
@@ -24045,7 +24729,8 @@ function registerPrompts(server) {
             type: "text",
             text: promptText({
               ...args,
-              emphasis: "Instruct the subagent not to modify code. Require raw command output and exit codes, not summaries."
+              readOnly: true,
+              emphasis: "Ask for pass, fail, or blocked, with commands and exit codes. Re-run the important checks yourself."
             })
           }
         }
@@ -24076,617 +24761,208 @@ function registerPrompts(server) {
   );
 }
 
-// packages/mcp-server/src/render.ts
-function line(label, value) {
-  return `${label}: ${value ?? "\u2014"}`;
-}
-function renderSession(snapshot) {
-  const lines = [
-    `Session ${snapshot.session_id}`,
-    line("Workspace", snapshot.workspace),
-    line(
-      "Model",
-      `${snapshot.model.label ?? snapshot.model.id}${snapshot.model.tier ? ` [${snapshot.model.tier}]` : ""}`
-    ),
-    line("Sandbox", snapshot.sandbox),
-    line("Approvals", snapshot.approvals),
-    line("Default reasoning effort", snapshot.reasoning_effort),
-    line("Status", snapshot.status),
-    line("Active turn", snapshot.active_turn_id),
-    line("Title", snapshot.title)
-  ];
-  if (snapshot.usage) {
-    lines.push(
-      line(
-        "Usage",
-        `${snapshot.usage.total.total_tokens} total tokens (${snapshot.usage.total.input_tokens} in / ${snapshot.usage.total.output_tokens} out)`
-      )
-    );
-  }
-  if (snapshot.pending_approval) {
-    lines.push(
-      line(
-        "Pending approval",
-        `${snapshot.pending_approval.kind}: ${snapshot.pending_approval.command ?? snapshot.pending_approval.reason}`
-      )
-    );
-  }
-  if (snapshot.warnings.length) {
-    lines.push("", "Warnings:", ...snapshot.warnings.map((warning) => `- ${warning}`));
-  }
-  if (snapshot.last_turn) {
-    lines.push(
-      "",
-      `Last turn ${snapshot.last_turn.turn_id}: ${snapshot.last_turn.state}`,
-      snapshot.last_turn.report ? snapshot.last_turn.report.slice(0, 1500) : snapshot.last_turn.error ?? "(no report captured)"
-    );
-  }
-  return lines.join("\n");
-}
-function renderSessionList(sessions, nextCursor) {
-  if (!sessions.length) return "No sessions found in this workspace.";
-  const lines = sessions.map((session) => {
-    const title = session.title ?? session.preview ?? "(untitled)";
-    return `- ${session.session_id} \xB7 ${session.status} \xB7 ${session.model.label ?? session.model.id} \xB7 ${title.slice(0, 100)} \xB7 updated ${session.updated_at}`;
-  });
-  if (nextCursor) lines.push("", `Next cursor: ${nextCursor}`);
-  return lines.join("\n");
-}
-function renderWait(result) {
-  const lines = [`Turn ${result.turn_id}: ${result.state}`];
-  if (result.report) {
-    lines.push("", result.report);
-  }
-  if (result.structured !== void 0) {
-    lines.push(
-      "",
-      "Structured result:",
-      "```json",
-      JSON.stringify(result.structured, null, 2),
-      "```"
-    );
-  }
-  if (result.structured_error) {
-    lines.push("", `Structured result could not be parsed: ${result.structured_error}`);
-  }
-  if (result.error) lines.push("", `Error: ${result.error}`);
-  if (result.changed_files.length) {
-    lines.push("", `Changed files (${result.changed_files.length}):`);
-    lines.push(...result.changed_files.slice(0, 50).map((path6) => `- ${path6}`));
-  }
-  if (result.evidence.length) {
-    lines.push("", "Evidence (commands observed):");
-    for (const evidence of result.evidence.slice(0, 30)) {
-      const exit = evidence.exit_code == null ? "no exit code" : `exit ${evidence.exit_code}`;
-      lines.push(`- \`${evidence.command.slice(0, 200)}\` \u2014 ${evidence.status}, ${exit}`);
-      if (evidence.output_preview) {
-        lines.push(
-          `  ${evidence.output_preview.split("\n").slice(0, 6).join("\n  ").slice(0, 800)}`
-        );
-      }
-    }
-  }
-  if (result.warnings.length) {
-    lines.push("", "Warnings:", ...result.warnings.map((warning) => `- ${warning}`));
-  }
-  if (result.next === "call_wait_again") {
-    lines.push(
-      "",
-      "Still running. Call wait_for_turn again (or inspect progress with get_session)."
-    );
-  }
-  return lines.join("\n");
-}
-function renderTranscript(page) {
-  if (!page.items.length) return "Transcript is empty.";
-  const lines = page.items.map((item) => {
-    const prefix = `[${item.type}${item.role ? `:${item.role}` : ""}]`;
-    const body = item.text ?? item.summary ?? (item.command ? `$ ${item.command}` : void 0) ?? (item.path ? `${item.path}` : "");
-    "";
-    return `${prefix} ${body.replace(/\n/g, "\n  ").slice(0, 1500)}`;
-  });
-  if (page.next_cursor) lines.push("", `Next cursor: ${page.next_cursor}`);
-  return lines.join("\n");
-}
-function renderChanges(changes) {
-  if (!changes.files.length) return "No file changes recorded for this scope.";
-  const lines = [
-    `Scope: ${changes.scope}${changes.turn_id ? ` \xB7 turn ${changes.turn_id}` : ""}`,
-    `Files: ${changes.files.length}${changes.truncated ? " (output truncated)" : ""}`,
-    "",
-    ...changes.files.map((file) => `- ${file.kind}: ${file.path}`)
-  ];
-  if (changes.diff) {
-    lines.push("", "```diff", changes.diff, "```");
-  }
-  return lines.join("\n");
-}
-function renderModels(result) {
-  const lines = [`Default model: ${result.default_model}`];
-  if (result.routing_stale) {
-    lines.push(
-      "WARNING: the curated routing table references a model id that Codex no longer lists."
-    );
-  }
-  lines.push("", "Curated routing:");
-  for (const model of result.models.filter((entry) => entry.routing)) {
-    lines.push(
-      `- ${model.display_name} (${model.id}, alias ${model.routing?.alias}) \u2014 ${model.routing?.tier}/${model.routing?.cost}: ${model.routing?.when}`
-    );
-  }
-  lines.push("", "All visible models:");
-  for (const model of result.models) {
-    lines.push(
-      `- ${model.id} \u2014 ${model.description} (efforts: ${model.reasoning_efforts.join(", ") || "n/a"})`
-    );
-  }
-  return lines.join("\n");
-}
-function renderError(error2) {
-  return [`Error [${error2.code}]: ${error2.message}`, error2.hint ? `Hint: ${error2.hint}` : ""].filter(Boolean).join("\n");
-}
-
 // packages/mcp-server/src/tools.ts
-var MODEL_ROUTING_BLOCK = modelRoutingTable();
-var MODEL_FIELD = external_exports.string().optional().describe(`Model id or alias (astra | sol | terra). ${modelRoutingFieldDescription()}`);
-var EFFORT_FIELD = external_exports.enum(["low", "medium", "high", "xhigh", "max", "ultra"]).optional().describe("Default reasoning effort for this session's turns. Per-task overrides are allowed.");
-var SANDBOX_FIELD = external_exports.enum(["read-only", "workspace-write", "danger-full-access"]).default("workspace-write").describe(
-  "Codex sandbox. workspace-write is the default; read-only forbids edits; danger-full-access requires CODEX_NERD_ALLOW_DANGER=1."
-);
-var APPROVALS_FIELD = external_exports.enum(["auto_review", "never"]).default("auto_review").describe(
-  "auto_review routes sandbox/network escalation requests through Codex auto-review. never forbids approvals entirely."
-);
-var WORKSPACE_FIELD = external_exports.string().optional().describe(
-  "Project directory (absolute, or relative to the MCP root). Defaults to the MCP client's workspace root."
-);
-function ok(text, data) {
+var id = external_exports.string().min(1).max(100).describe("ID returned by spawn_subagent or list_subagents.");
+var workspace = external_exports.string().trim().min(1).optional().describe("Project directory. Defaults to the host workspace.");
+var errorShape = external_exports.object({ code: external_exports.string(), message: external_exports.string() });
+var statusShape = {
+  subagent_id: id,
+  state: external_exports.enum([
+    "idle",
+    "running",
+    "completed",
+    "failed",
+    "interrupted",
+    "unavailable",
+    "cancelled"
+  ]),
+  progress: external_exports.string().optional(),
+  error: errorShape.optional()
+};
+var status2 = external_exports.object(statusShape);
+var readonly2 = { readOnlyHint: true, idempotentHint: true };
+var writes = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
+function result(data, text, isError = false) {
   return {
     content: [{ type: "text", text }],
-    structuredContent: data
+    structuredContent: data,
+    ...isError ? { isError: true } : {}
   };
 }
-function fail(error2) {
-  const nerdError = asNerdError(error2);
-  return {
-    content: [{ type: "text", text: renderError(nerdError.toPayload()) }],
-    structuredContent: { error: nerdError.toPayload() },
-    isError: true
-  };
+function renderStatus(entry) {
+  const detail = entry.error?.message ?? entry.progress;
+  return `${entry.subagent_id} ${entry.state}${detail ? ` \u2014 ${detail}` : ""}`;
 }
-function makeProgress(extra) {
-  const token = extra._meta?.progressToken;
-  let count = 0;
-  return (message) => {
-    if (token === void 0 || !extra.sendNotification) return;
-    count += 1;
-    void extra.sendNotification({
-      method: "notifications/progress",
-      params: { progressToken: token, progress: count, message }
-    }).catch(() => void 0);
-  };
-}
-function registerTools(context) {
-  const { server, manager, config: config2, logger } = context;
-  server.registerTool(
-    "start_session",
-    {
-      title: "Start a Codex nerd session",
-      description: `Create a Codex session in an existing workspace. The session is bound to a model, sandbox, and approval policy. Returns a session_id used by all other tools.
-
-Pick the model deliberately:
-${MODEL_ROUTING_BLOCK}
-
-Use Sol for general implementation/review/debugging, Terra for mechanical work, and Astra only when the task is genuinely hard or Sol has failed. Pass model as an exact id or alias astra/sol/terra.`,
-      inputSchema: {
-        workspace: WORKSPACE_FIELD,
-        title: external_exports.string().max(120).optional().describe("Human-readable session title."),
-        model: MODEL_FIELD,
-        reasoning_effort: EFFORT_FIELD,
-        sandbox: SANDBOX_FIELD,
-        approvals: APPROVALS_FIELD,
-        ephemeral: external_exports.boolean().default(false).describe("Do not persist the Codex thread to disk.")
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const session = await manager.startSession({
-          ...args.workspace ? { workspace: args.workspace } : {},
-          ...args.title ? { title: args.title } : {},
-          ...args.model ? { model: args.model } : {},
-          ...args.reasoning_effort ? { reasoningEffort: args.reasoning_effort } : {},
-          sandbox: args.sandbox,
-          approvals: args.approvals,
-          ephemeral: args.ephemeral
-        });
-        return ok(renderSession(session), session);
-      } catch (error2) {
-        return fail(error2);
-      }
+function registerTools({
+  server,
+  manager,
+  config: config2,
+  logger
+}) {
+  async function respond(operation, render) {
+    try {
+      const data = await operation();
+      return result(data, render(data));
+    } catch (error2) {
+      const safe = publicError(error2);
+      logger.warn("subagent tool failed", { code: safe.code, error: String(error2) });
+      return result({ error: safe }, `${safe.code} \u2014 ${safe.message}`, true);
     }
+  }
+  server.registerTool(
+    "spawn_subagent",
+    {
+      description: "Start a delegated Codex task and return a reusable subagent ID. Put the goal, constraints, and checks in task.",
+      inputSchema: {
+        task: external_exports.string().trim().min(1).max(5e4),
+        workspace,
+        title: external_exports.string().trim().min(1).max(120).optional(),
+        model: external_exports.string().trim().min(1).optional().describe("Exact model ID or alias astra, sol, or terra."),
+        access: external_exports.enum(["read-only", "workspace-write"]).default("workspace-write")
+      },
+      outputSchema: {
+        ...statusShape,
+        state: external_exports.enum(["running", "submission_failed"]),
+        warnings: external_exports.array(external_exports.string())
+      },
+      annotations: writes
+    },
+    (args) => respond(
+      () => manager.spawn(args),
+      (data) => [
+        `${data.subagent_id} ${data.state}${data.error ? ` \u2014 ${data.error.message}` : ""}`,
+        ...data.warnings
+      ].join("\n")
+    )
   );
   server.registerTool(
-    "send_task",
+    "send_input",
     {
-      title: "Send a task to the nerd",
-      description: `Give the subagent a self-contained assignment. Returns a turn_id immediately; it never waits for completion. The session keeps the prior context, so do not repeat the whole brief.
-
-The task, acceptance criteria, and constraints are sent as the assignment prompt.
-
-Model routing (per-turn override):
-${MODEL_ROUTING_BLOCK}`,
+      description: "Continue a subagent conversation. Set steer to true only when you intend to change a running task.",
       inputSchema: {
-        session_id: external_exports.string().min(1).describe("Session id returned by start_session."),
-        task: external_exports.string().min(1).max(5e4).describe("The goal, stated precisely."),
-        acceptance_criteria: external_exports.array(external_exports.string().min(1).max(2e3)).max(30).optional().describe("Checkable criteria that define done."),
-        constraints: external_exports.array(external_exports.string().min(1).max(2e3)).max(30).optional().describe(
-          "Hard constraints: files to avoid, APIs, performance, style, do-not-touch rules."
+        subagent_id: id,
+        message: external_exports.string().trim().min(1).max(5e4),
+        steer: external_exports.boolean().default(false)
+      },
+      outputSchema: statusShape,
+      annotations: writes
+    },
+    (args) => respond(() => manager.send(args.subagent_id, args.message, args.steer), renderStatus)
+  );
+  const timeout = external_exports.number().int().min(0).max(config2.waitMaxSeconds);
+  server.registerTool(
+    "wait_subagent",
+    {
+      description: "Wait for the latest subagent task and read its report. Use timeout_seconds=0 to check immediately. A running task can be queried again.",
+      inputSchema: {
+        subagent_id: id,
+        timeout_seconds: timeout.default(Math.min(30, config2.waitMaxSeconds)),
+        detail: external_exports.enum(["report", "evidence"]).default("report")
+      },
+      outputSchema: {
+        ...statusShape,
+        report: external_exports.string().optional(),
+        changed_files: external_exports.array(external_exports.string()).optional(),
+        commands: external_exports.array(
+          external_exports.object({ command: external_exports.string(), exit_code: external_exports.number().nullable(), status: external_exports.string() })
+        ).optional(),
+        truncated: external_exports.array(external_exports.string()).optional()
+      },
+      annotations: readonly2
+    },
+    (args, extra) => respond(
+      () => manager.wait(args.subagent_id, {
+        timeout: args.timeout_seconds,
+        signal: extra.signal,
+        evidence: args.detail === "evidence"
+      }),
+      (data) => {
+        const lines = [renderStatus(data)];
+        if (data.report) lines.push("", data.report);
+        if (data.changed_files?.length)
+          lines.push("", "Changed files", ...data.changed_files.map((file) => `- ${file}`));
+        if (data.commands?.length)
+          lines.push(
+            "",
+            "Command evidence",
+            ...data.commands.map(
+              (entry) => `- ${entry.command} (${entry.status}, exit ${entry.exit_code ?? "unknown"})`
+            )
+          );
+        if (data.truncated?.length)
+          lines.push("", `Incomplete fields \u2014 ${data.truncated.join(", ")}`);
+        return lines.join("\n");
+      }
+    )
+  );
+  server.registerTool(
+    "wait_subagents",
+    {
+      description: "Poll up to 20 subagents in input order. A positive timeout waits until any task finishes or the shared deadline expires. Use wait_subagent for reports.",
+      inputSchema: {
+        subagent_ids: external_exports.array(id).min(1).max(MAX_BATCH),
+        timeout_seconds: timeout.default(0)
+      },
+      outputSchema: { results: external_exports.array(status2) },
+      annotations: readonly2
+    },
+    (args, extra) => respond(
+      () => manager.waitMany(args.subagent_ids, {
+        timeout: args.timeout_seconds,
+        signal: extra.signal
+      }),
+      ({ results }) => results.map(renderStatus).join("\n")
+    )
+  );
+  server.registerTool(
+    "interrupt_subagent",
+    {
+      description: "Request interruption of the subagent's running task. Wait on the same ID to confirm it stopped.",
+      inputSchema: { subagent_id: id },
+      outputSchema: { ...statusShape, interrupt_requested: external_exports.boolean() },
+      annotations: writes
+    },
+    (args) => respond(
+      () => manager.interrupt(args.subagent_id),
+      (data) => [renderStatus(data), data.interrupt_requested ? "Interruption requested." : ""].filter(Boolean).join("\n")
+    )
+  );
+  server.registerTool(
+    "list_subagents",
+    {
+      description: "Find saved subagents in a workspace and its subdirectories. Pass next_cursor as cursor for the next page.",
+      inputSchema: {
+        workspace,
+        limit: external_exports.number().int().min(1).max(100).default(20),
+        cursor: external_exports.string().max(8192).optional()
+      },
+      outputSchema: {
+        subagents: external_exports.array(
+          external_exports.object({
+            subagent_id: id,
+            title: external_exports.string().nullable(),
+            workspace: external_exports.string(),
+            created_at: external_exports.string()
+          })
         ),
-        output_schema: external_exports.record(external_exports.unknown()).optional().describe("Optional JSON Schema object for the final assistant message."),
-        model: MODEL_FIELD,
-        reasoning_effort: EFFORT_FIELD,
-        mode: external_exports.enum(["auto", "steer"]).default("auto").describe(
-          "auto steers if a turn is active, otherwise starts a turn. steer requires an active turn and fails fast otherwise."
+        next_cursor: external_exports.string().nullable()
+      },
+      annotations: readonly2
+    },
+    (args) => respond(
+      () => manager.list(args.workspace, args.limit, args.cursor),
+      (data) => [
+        ...data.subagents.map(
+          (entry) => `${entry.subagent_id} \xB7 ${entry.title ?? "Untitled"} \xB7 ${entry.workspace} \xB7 ${entry.created_at}`
         ),
-        images: external_exports.array(external_exports.string().min(1)).max(8).optional().describe("Image paths inside the workspace to attach.")
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const result = await manager.sendTask(args.session_id, {
-          task: args.task,
-          ...args.acceptance_criteria ? { acceptanceCriteria: args.acceptance_criteria } : {},
-          ...args.constraints ? { constraints: args.constraints } : {},
-          ...args.output_schema !== void 0 ? { outputSchema: args.output_schema } : {},
-          ...args.model ? { model: args.model } : {},
-          ...args.reasoning_effort ? { reasoningEffort: args.reasoning_effort } : {},
-          mode: args.mode,
-          ...args.images ? { images: args.images } : {}
-        });
-        return ok(
-          `Turn ${result.turn_id} ${result.state} in session ${result.session_id}.
-Call wait_for_turn to get the report and evidence.`,
-          result
-        );
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "wait_for_turn",
-    {
-      title: "Wait for a nerd turn",
-      description: `Wait until the latest (or specified) turn completes, fails, or is interrupted. Returns the final assistant message, observed commands with exit codes, changed files, and usage. On timeout it returns state="running" with the latest step \u2014 that is not an error; call it again. Progress notifications keep host idle timeouts alive.
-
-The wait is capped at ${config2.waitMaxSeconds}s (default ${config2.waitDefaultSeconds}s).`,
-      inputSchema: {
-        session_id: external_exports.string().min(1),
-        turn_id: external_exports.string().optional().describe("Turn to wait for; defaults to the latest/active turn."),
-        timeout_seconds: external_exports.number().int().min(0).max(config2.waitMaxSeconds).optional().describe(
-          `Seconds to block. Default ${config2.waitDefaultSeconds}; max ${config2.waitMaxSeconds}.`
-        ),
-        detail: external_exports.enum(["report", "summary", "full"]).default("report").describe(
-          "report returns the final message + evidence; summary trims evidence; full keeps everything available."
-        )
-      },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    },
-    async (args, extra) => {
-      try {
-        const result = await manager.waitForTurn(args.session_id, {
-          ...args.turn_id ? { turnId: args.turn_id } : {},
-          ...args.timeout_seconds !== void 0 ? { timeoutSeconds: args.timeout_seconds } : {},
-          ...extra?.signal ? { signal: extra.signal } : {},
-          onProgress: makeProgress(extra)
-        });
-        const text = args.detail === "summary" ? renderWait({ ...result, evidence: result.evidence.slice(0, 5) }) : renderWait(result);
-        return ok(text, result);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "get_session",
-    {
-      title: "Inspect a nerd session",
-      description: "Return the session's workspace, resolved model, sandbox/approval policy, status, active turn, token usage, pending approval (if any), warnings, and a summary of the last turn.",
-      inputSchema: { session_id: external_exports.string().min(1) },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const session = await manager.getSession(args.session_id);
-        return ok(renderSession(session), session);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "list_sessions",
-    {
-      title: "List Codex sessions",
-      description: "List Codex sessions for the workspace, newest first. Useful to find an existing session to resume. managed_only restricts the result to sessions created by codex-the-nerd.",
-      inputSchema: {
-        workspace: WORKSPACE_FIELD,
-        managed_only: external_exports.boolean().default(false),
-        include_archived: external_exports.boolean().default(false),
-        limit: external_exports.number().int().min(1).max(100).default(20)
-      },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const result = await manager.listSessions({
-          ...args.workspace ? { workspace: args.workspace } : {},
-          managedOnly: args.managed_only,
-          includeArchived: args.include_archived,
-          limit: args.limit
-        });
-        return ok(renderSessionList(result.sessions, result.next_cursor), result);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "interrupt_turn",
-    {
-      title: "Interrupt a running nerd turn",
-      description: "Stop the active Codex turn. Use this when the nerd is going in the wrong direction or the task changed. The session and its context remain; send a corrected task afterwards.",
-      inputSchema: {
-        session_id: external_exports.string().min(1),
-        reason: external_exports.string().max(2e3).optional()
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const result = await manager.interrupt(args.session_id, args.reason);
-        return ok(`Interrupt requested for turn ${result.turn_id}.`, result);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "fork_session",
-    {
-      title: "Fork a nerd session",
-      description: "Create a new session from an existing thread (optionally through a specific turn). Use it to try parallel alternatives without polluting the original conversation. The fork inherits workspace and settings.",
-      inputSchema: {
-        session_id: external_exports.string().min(1),
-        last_turn_id: external_exports.string().optional().describe("Fork through this completed turn, inclusive."),
-        model: MODEL_FIELD
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const session = await manager.forkSession(args.session_id, {
-          ...args.last_turn_id ? { lastTurnId: args.last_turn_id } : {},
-          ...args.model ? { model: args.model } : {}
-        });
-        return ok(renderSession(session), session);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "get_transcript",
-    {
-      title: "Read a nerd transcript",
-      description: "Paged transcript of a Codex thread (newest first): user messages, assistant reports, commands, file changes, MCP calls, plans, and optional reasoning. Tool output is truncated; use get_changes for diffs.",
-      inputSchema: {
-        session_id: external_exports.string().min(1),
-        turn_id: external_exports.string().optional(),
-        cursor: external_exports.string().optional(),
-        limit: external_exports.number().int().min(1).max(100).default(30),
-        include_reasoning: external_exports.boolean().default(false)
-      },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const page = await manager.transcript(args.session_id, {
-          ...args.turn_id ? { turnId: args.turn_id } : {},
-          ...args.cursor ? { cursor: args.cursor } : {},
-          limit: args.limit,
-          includeReasoning: args.include_reasoning
-        });
-        return ok(renderTranscript(page), page);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "get_changes",
-    {
-      title: "Read nerd file changes",
-      description: "Return changed files and unified diffs recorded by Codex, for one turn or the whole session. Optionally filter by path. Diffs are bounded; check the truncated flag.",
-      inputSchema: {
-        session_id: external_exports.string().min(1),
-        turn_id: external_exports.string().optional(),
-        scope: external_exports.enum(["turn", "session"]).default("session"),
-        path: external_exports.string().optional().describe("Exact path or suffix filter.")
-      },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const changes = await manager.changes(args.session_id, {
-          ...args.turn_id ? { turnId: args.turn_id } : {},
-          scope: args.scope,
-          ...args.path ? { path: args.path } : {}
-        });
-        return ok(renderChanges(changes), changes);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "review_changes",
-    {
-      title: "Run Codex code review",
-      description: "Run Codex's native review mode on uncommitted changes, a base branch, a commit, or custom instructions. It starts a turn; call wait_for_turn for findings. Review does not edit files.",
-      inputSchema: {
-        session_id: external_exports.string().min(1),
-        target: external_exports.enum(["uncommittedChanges", "baseBranch", "commit", "custom"]),
-        branch: external_exports.string().optional().describe("Required when target=baseBranch."),
-        sha: external_exports.string().optional().describe("Required when target=commit."),
-        instructions: external_exports.string().max(1e4).optional().describe("Required when target=custom.")
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        let target;
-        switch (args.target) {
-          case "baseBranch":
-            if (!args.branch)
-              throw new NerdError("invalid_input", "branch is required for target=baseBranch");
-            target = { type: "baseBranch", branch: args.branch };
-            break;
-          case "commit":
-            if (!args.sha)
-              throw new NerdError("invalid_input", "sha is required for target=commit");
-            target = { type: "commit", sha: args.sha, title: null };
-            break;
-          case "custom":
-            if (!args.instructions)
-              throw new NerdError("invalid_input", "instructions is required for target=custom");
-            target = { type: "custom", instructions: args.instructions };
-            break;
-          default:
-            target = { type: "uncommittedChanges" };
-        }
-        const result = await manager.review(args.session_id, { target });
-        return ok(
-          `Review turn ${result.turn_id} started in session ${result.session_id}. Call wait_for_turn for findings.`,
-          result
-        );
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "list_models",
-    {
-      title: "List Codex models",
-      description: `List the live Codex model catalog with descriptions, reasoning efforts, and the curated Astra/Sol/Terra routing annotations.
-
-${MODEL_ROUTING_BLOCK}`,
-      inputSchema: {
-        provider: external_exports.string().optional().describe(
-          "Optional Codex model provider id; lists that provider's catalog instead of the default."
-        )
-      },
-      annotations: {
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const result = await manager.listModels(args.provider);
-        return ok(renderModels(result), result);
-      } catch (error2) {
-        return fail(error2);
-      }
-    }
-  );
-  server.registerTool(
-    "close_session",
-    {
-      title: "Close a nerd session",
-      description: "Close a session. detach unloads it (the Codex thread remains resumable), archive hides it from default lists, delete permanently removes it and requires confirm=true. Active turns are interrupted first.",
-      inputSchema: {
-        session_id: external_exports.string().min(1),
-        mode: external_exports.enum(["detach", "archive", "delete"]).default("detach"),
-        confirm: external_exports.boolean().default(false)
-      },
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    },
-    async (args) => {
-      try {
-        const result = await manager.closeSession(args.session_id, args.mode, args.confirm);
-        return ok(`Session ${result.session_id} closed (${result.mode}).`, result);
-      } catch (error2) {
-        logger.warn("close_session failed", {
-          error: error2 instanceof Error ? error2.message : String(error2)
-        });
-        return fail(error2);
-      }
-    }
+        ...data.next_cursor ? [`Next cursor \u2014 ${data.next_cursor}`] : []
+      ].join("\n") || "No subagents in this workspace."
+    )
   );
 }
 
 // packages/mcp-server/src/version.ts
-var VERSION = "0.3.0";
+var VERSION = "0.4.0";
 
 // packages/mcp-server/src/server.ts
 function rootsFromUris(uris) {
@@ -24707,19 +24983,20 @@ function createNerdServer(options = {}) {
     { name: "codex-the-nerd", version: version2 },
     { instructions: SERVER_INSTRUCTIONS }
   );
-  const manager = options.manager ?? new SessionManager({
+  const sessions = options.sessions ?? new SessionManager({
     config: config2,
     logger,
     clientVersion: version2,
     getRoots: async () => {
       try {
-        const result = await server.server.listRoots(void 0, { timeout: 1500 });
-        return rootsFromUris(result.roots);
+        const result2 = await server.server.listRoots(void 0, { timeout: 1500 });
+        return rootsFromUris(result2.roots);
       } catch {
         return [];
       }
     }
   });
+  const manager = options.manager ?? new SubagentManager(config2, sessions);
   registerTools({ server, manager, config: config2, logger });
   registerPrompts(server);
   return { server, manager, config: config2, logger };
@@ -24731,6 +25008,7 @@ var HELP = `codex-the-nerd ${VERSION} \u2014 Codex as a disciplined subagent MCP
 Usage:
   codex-the-nerd mcp            Run the MCP server over stdio (used by plugins)
   codex-the-nerd doctor [--json] Check Codex, authentication, workspace, and model catalog
+  codex-the-nerd migrate         Register previously saved codex-the-nerd tasks
   codex-the-nerd --version      Print the version
   codex-the-nerd --help         Print this help
 
@@ -24784,6 +25062,21 @@ async function runDoctorCli(json) {
   process.exitCode = report.ok ? 0 : 1;
   void logger;
 }
+async function runMigration() {
+  const config2 = loadConfig();
+  const logger = createLogger({ level: config2.logLevel, format: config2.logFormat });
+  const manager = new SubagentManager(
+    config2,
+    new SessionManager({ config: config2, logger, clientVersion: VERSION })
+  );
+  try {
+    const { imported, existing } = await manager.migrate();
+    process.stdout.write(`Imported ${imported} subagents. ${existing} were already registered.
+`);
+  } finally {
+    await manager.shutdown();
+  }
+}
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -24802,6 +25095,10 @@ async function main() {
   }
   if (command === "doctor") {
     await runDoctorCli(args.includes("--json"));
+    return;
+  }
+  if (command === "migrate") {
+    await runMigration();
     return;
   }
   process.stderr.write(`Unknown command: ${command}

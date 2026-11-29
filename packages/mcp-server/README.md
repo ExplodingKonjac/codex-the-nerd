@@ -15,12 +15,10 @@ node plugins/codex-nerd/server/index.js mcp   # stdio MCP server
 
 ## What it provides
 
-Twelve MCP tools for Codex sessions: `start_session`, `send_task`,
-`wait_for_turn`, `get_session`, `list_sessions`, `interrupt_turn`,
-`fork_session`, `get_transcript`, `get_changes`, `review_changes`,
-`list_models`, `close_session`.
+Six MCP tools for Codex delegation: `spawn_subagent`, `send_input`,
+`wait_subagent`, `wait_subagents`, `interrupt_subagent`, and `list_subagents`.
 
-Model routing is part of the tool descriptions:
+Model routing is part of the server instructions:
 
 - **GPT 6.2 Astra** (`gpt-6.2-astra`, `astra`) — hardest work, most expensive.
 - **GPT 6.2 Sol** (`gpt-6.2-sol`, `sol`) — general work, default.
@@ -28,12 +26,12 @@ Model routing is part of the tool descriptions:
 
 ## Requirements
 
-- Node.js ≥ 20.19
+- Node.js ≥ 22.13
 - Codex CLI 0.172.x installed and logged in
 - A git worktree (recommended)
 
-Default sessions use `sandbox: workspace-write` with Codex `auto_review`.
-`danger-full-access` requires `CODEX_NERD_ALLOW_DANGER=1`.
+Default tasks use `workspace-write` with Codex `auto_review`. Use
+`access: "read-only"` for review and verification.
 
 See the repository README for host installs, security, and architecture:
 <https://github.com/ExplodingKonjac/codex-the-nerd>.

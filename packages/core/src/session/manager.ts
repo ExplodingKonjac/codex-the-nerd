@@ -59,7 +59,7 @@ import type {
   WaitResult,
 } from "./types";
 
-const THREAD_SOURCE = "codex-the-nerd";
+export const THREAD_SOURCE = "codex-the-nerd";
 const MODEL_CACHE_MS = 5 * 60_000;
 
 export type CodexClient = Pick<
@@ -84,6 +84,7 @@ export type CodexClient = Pick<
   | "interruptTurn"
   | "startReview"
   | "listModels"
+  | "readAccount"
   | "close"
 >;
 
@@ -110,6 +111,7 @@ export class SessionManager {
   private readonly now: () => number;
   private readonly sessions = new Map<string, ManagedSession>();
   private readonly waiters = new Map<string, Set<Waiter>>();
+  private readonly activity = new Set<(threadId?: string) => void>();
   private models: Model[] = [];
   private modelsFetchedAt = 0;
   private modelWarnings: string[] = [];
@@ -139,21 +141,108 @@ export class SessionManager {
     this.client.onServerRequest((request) => this.handleServerRequest(request));
     this.client.onExit(({ code, signal }) => {
       this.crashedAt = this.now();
-      for (const session of this.sessions.values()) {
-        session.warnings.push(
-          `Codex app-server exited (code ${code ?? "null"}, signal ${signal ?? "null"}); session state may be stale.`,
-        );
-        session.activeTurnId = null;
-        session.status = "systemError";
-        if (session.turnTimer) {
-          clearTimeout(session.turnTimer);
-          session.turnTimer = undefined;
-        }
-      }
+      if (!this.shuttingDown) this.logger.warn("Codex app-server exited", { code, signal });
+      for (const session of this.sessions.values()) clearTimeout(session.turnTimer);
+      this.sessions.clear();
       for (const waiters of this.waiters.values()) {
         for (const waiter of waiters) waiter.resolve("cancelled");
       }
+      for (const listener of this.activity) listener();
     });
+  }
+
+  async taskWorkspace(requested?: string, requireGit = this.config.requireGit): Promise<string> {
+    const roots = await this.workspaceRoots();
+    if (requested || this.config.workspace || !roots.length) {
+      return (await resolveWorkspace({ roots, requireGit, ...(requested ? { requested } : {}) }))
+        .path;
+    }
+    let lastError: unknown;
+    for (const root of roots) {
+      try {
+        return (await resolveWorkspace({ roots: [root], requireGit })).path;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
+  }
+
+  async checkAccount(): Promise<boolean> {
+    const account = await this.client.readAccount();
+    return Boolean(account.account) || !account.requiresOpenaiAuth;
+  }
+
+  async legacyThreads(cursor?: string) {
+    return this.client.listThreads({
+      ...(cursor ? { cursor } : {}),
+      sourceKinds: ["appServer"],
+      modelProviders: [],
+      archived: false,
+      limit: 100,
+    });
+  }
+
+  onTaskActivity(listener: (threadId?: string) => void): () => void {
+    this.activity.add(listener);
+    return () => {
+      this.activity.delete(listener);
+    };
+  }
+
+  async latestTask(threadId: string, refresh = false) {
+    const session = this.sessions.get(threadId);
+    let turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : undefined;
+    if ((!turn || refresh) && !(session && !session.lastTurnId && !refresh)) {
+      let history: Awaited<ReturnType<CodexClient["listTurns"]>>;
+      try {
+        history = await this.client.listTurns({
+          threadId,
+          limit: 1,
+          sortDirection: "desc",
+          itemsView: "summary",
+        });
+      } catch (error) {
+        if (session && isMissingThread(error))
+          history = { data: [], nextCursor: null, backwardsCursor: null };
+        else if (isMissingThread(error))
+          throw new NerdError("session_not_found", "The saved Codex thread is unavailable.");
+        else throw error;
+      }
+      const latest = history.data[0];
+      if (latest) {
+        const existing = session?.turns.get(latest.id);
+        // Full live notifications may have arrived while the history request was in flight.
+        turn =
+          existing && existing.status !== "inProgress" && latest.status === "inProgress"
+            ? existing
+            : turnStateFromTurn(latest, existing);
+      }
+    }
+    if (!turn) return null;
+    return {
+      id: turn.id,
+      state: mapTurnStatus(turn.status),
+      progress: turn.lastStep,
+    };
+  }
+
+  async taskReport(threadId: string, turnId: string, workspace: string): Promise<TurnSnapshot> {
+    let turn = this.sessions.get(threadId)?.turns.get(turnId);
+    if (!turn) {
+      const page = await this.client.listTurns({
+        threadId,
+        limit: 100,
+        sortDirection: "desc",
+        itemsView: "summary",
+      });
+      const match = page.data.find((candidate) => candidate.id === turnId);
+      if (!match)
+        throw new NerdError("turn_not_found", "The task is no longer in the recent history.");
+      turn = turnStateFromTurn(match);
+    }
+    await this.hydrateTurn(threadId, turn);
+    return this.buildTurnSnapshot(turn, workspace);
   }
 
   async startSession(options: StartSessionOptions = {}): Promise<SessionSnapshot> {
@@ -223,7 +312,6 @@ export class SessionManager {
       }
     }
 
-    await this.ensureModels().catch(() => undefined);
     const routing = model.routing ?? routingForModelId(response.model);
     if (!routing) {
       warnings.push(
@@ -395,33 +483,36 @@ export class SessionManager {
     threadId: string,
     options: SendTaskOptions,
   ): Promise<{ session_id: string; turn_id: string; state: "started" | "steered" }> {
-    const session = await this.ensureSession(threadId);
+    const session = await this.ensureSession(threadId, options.access);
     const model = options.model ? resolveModel(options.model) : null;
     if (model?.warning) session.warnings.push(model.warning);
     const input = await this.buildInput(session, options);
 
     let steerError: NerdError | null = null;
+    if (options.mode === "new" && session.activeTurnId) {
+      throw new NerdError("turn_conflict", "A task is already running.");
+    }
+    if (options.mode === "steer" && !session.activeTurnId) {
+      throw new NerdError("turn_conflict", "There is no running task to steer.");
+    }
     if (session.activeTurnId) {
       if ((options.mode ?? "auto") === "steer") {
+        const turnId = session.activeTurnId;
         try {
           await this.client.steerTurn({
             threadId: session.threadId,
-            expectedTurnId: session.activeTurnId,
+            expectedTurnId: turnId,
             input,
           });
           session.updatedAt = this.now();
-          const turn = session.turns.get(session.activeTurnId);
+          const turn = session.turns.get(turnId);
           if (turn) turn.lastStep = "Steering the active turn";
-          return { session_id: session.threadId, turn_id: session.activeTurnId, state: "steered" };
+          return { session_id: session.threadId, turn_id: turnId, state: "steered" };
         } catch (error) {
           steerError =
             error instanceof NerdError ? error : new NerdError("internal", String(error));
           await this.refreshThread(session).catch(() => undefined);
-          if (session.activeTurnId && steerError.message.toLowerCase().includes("active turn")) {
-            throw new NerdError("turn_conflict", steerError.message, {
-              hint: "The active turn changed; call get_session and retry.",
-            });
-          }
+          throw steerError;
         }
       } else {
         // auto: steer when possible, otherwise start a fresh turn after refresh.
@@ -459,16 +550,21 @@ export class SessionManager {
       ...(model ? { model: model.id } : {}),
       ...(effort ? { effort: effort as never } : {}),
     });
-    const turn = turnStateFromTurn(
-      response.turn,
-      createTurnState(response.turn.id, options.outputSchema),
-    );
+    const existingTurn = session.turns.get(response.turn.id);
+    const turn =
+      existingTurn && existingTurn.status !== "inProgress"
+        ? existingTurn
+        : turnStateFromTurn(
+            response.turn,
+            existingTurn ?? createTurnState(response.turn.id, options.outputSchema),
+          );
     session.turns.set(turn.id, turn);
-    session.activeTurnId = turn.id;
+    session.activeTurnId = turn.status === "inProgress" ? turn.id : null;
     session.lastTurnId = turn.id;
     session.updatedAt = this.now();
     this.crashedAt = null;
-    this.armTurnTimer(session, turn.id);
+    if (session.activeTurnId) this.armTurnTimer(session, turn.id);
+    for (const listener of this.activity) listener(session.threadId);
 
     this.logger.info("turn started", {
       sessionId: session.threadId,
@@ -886,7 +982,10 @@ export class SessionManager {
     await this.client.close().catch(() => undefined);
   }
 
-  private async ensureSession(threadId: string): Promise<ManagedSession> {
+  private async ensureSession(
+    threadId: string,
+    access?: SendTaskOptions["access"],
+  ): Promise<ManagedSession> {
     const existing = this.sessions.get(threadId);
     if (existing) return existing;
     if (!threadId?.trim()) {
@@ -895,12 +994,27 @@ export class SessionManager {
     let thread: Thread;
     let modelId: string;
     let approvalPolicy: AskForApproval | null = null;
+    let sandbox = "unknown";
+    let defaultEffort: string | null = null;
     try {
-      const response = await this.client.resumeThread({ threadId, excludeTurns: true });
+      const response = await this.client.resumeThread({
+        threadId,
+        excludeTurns: true,
+        ...(access ? { sandbox: access } : {}),
+      });
       thread = response.thread;
       modelId = response.model;
       approvalPolicy = response.approvalPolicy;
+      sandbox =
+        {
+          readOnly: "read-only",
+          workspaceWrite: "workspace-write",
+          dangerFullAccess: "danger-full-access",
+          externalSandbox: "external-sandbox",
+        }[response.sandbox?.type] ?? "unknown";
+      defaultEffort = response.reasoningEffort ?? null;
     } catch (resumeError) {
+      if (access && !isMissingThread(resumeError)) throw resumeError;
       if (
         resumeError instanceof NerdError &&
         [
@@ -913,6 +1027,7 @@ export class SessionManager {
         throw resumeError;
       }
       try {
+        if (access && isMissingThread(resumeError)) throw resumeError;
         const response = await this.client.readThread({ threadId, includeTurns: false });
         thread = response.thread;
         modelId = thread.model ?? this.config.defaultModel;
@@ -932,9 +1047,9 @@ export class SessionManager {
       modelId,
       modelLabel: routing?.label ?? null,
       modelTier: routing?.tier ?? null,
-      sandbox: "workspace-write",
+      sandbox,
       approvals: approvalPolicy === "never" ? "never" : "auto_review",
-      defaultEffort: null,
+      defaultEffort,
       status: mapThreadStatus(thread.status),
       activeTurnId: null,
       title: thread.name,
@@ -950,6 +1065,20 @@ export class SessionManager {
       warnings: [`Attached to existing session ${thread.id}.`],
     };
     this.sessions.set(session.threadId, session);
+    if (thread.status.type === "active") {
+      const latest = await this.client.listTurns({
+        threadId,
+        limit: 1,
+        sortDirection: "desc",
+        itemsView: "summary",
+      });
+      const turn = latest.data[0];
+      if (turn && !session.turns.has(turn.id)) {
+        session.turns.set(turn.id, turnStateFromTurn(turn));
+        session.lastTurnId = turn.id;
+        if (turn.status === "inProgress") session.activeTurnId = turn.id;
+      }
+    }
     this.crashedAt = null;
     return session;
   }
@@ -1083,22 +1212,39 @@ export class SessionManager {
   }
 
   private async ensureHydrated(session: ManagedSession, turn: TurnState): Promise<void> {
+    await this.hydrateTurn(session.threadId, turn);
+  }
+
+  private async hydrateTurn(threadId: string, turn: TurnState): Promise<void> {
     if (turn.hydrated || turn.status === "inProgress") return;
+    const items: TurnState["items"] = [];
+    let cursor: string | null = null;
+    const seen = new Set<string>();
     try {
-      const response = await this.client.listItems({
-        threadId: session.threadId,
-        turnId: turn.id,
-        limit: 200,
-        sortDirection: "asc",
-      });
-      turn.items = response.data.map((entry) => entry.item);
+      do {
+        const page: Awaited<ReturnType<CodexClient["listItems"]>> = await this.client.listItems({
+          threadId,
+          turnId: turn.id,
+          limit: 100,
+          sortDirection: "desc",
+          ...(cursor ? { cursor } : {}),
+        });
+        for (const { item } of page.data) {
+          if (seen.has(item.id)) continue;
+          seen.add(item.id);
+          items.push(item);
+        }
+        if (page.nextCursor && page.nextCursor === cursor) break;
+        cursor = page.nextCursor;
+      } while (cursor && items.length < 1000);
+      const retained = turn.items.filter((item) => !seen.has(item.id));
+      turn.items = [...retained, ...items.reverse()];
       turn.report = extractReport(null, turn.items) ?? turn.report;
       if (!turn.report && turn.items.length === 0) {
         turn.warnings.push("Turn completed without retrievable items.");
       }
-      turn.hydrated = true;
+      turn.hydrated = !cursor;
     } catch (error) {
-      turn.hydrated = true;
       turn.warnings.push(
         `Could not load turn output: ${error instanceof Error ? error.message : String(error)}`,
       );
@@ -1125,6 +1271,7 @@ export class SessionManager {
       error: turn.error,
       changed_files: dedupePaths(changes),
       evidence: extractEvidence(null, turn.items),
+      ...(turn.status !== "inProgress" && !turn.hydrated ? { incomplete: true } : {}),
       ...(structured !== undefined ? { structured } : {}),
       ...(structuredError ? { structured_error: structuredError } : {}),
     };
@@ -1224,6 +1371,7 @@ export class SessionManager {
         session.activeTurnId = turn.id;
         session.lastTurnId = turn.id;
         session.status = "active";
+        for (const listener of this.activity) listener(threadId);
         return;
       }
       case "turn/completed": {
@@ -1238,13 +1386,16 @@ export class SessionManager {
         session.activeTurnId = null;
         session.lastTurnId = turn.id;
         session.status = "idle";
+        for (const listener of this.activity) listener(threadId);
         if (session.turnTimer) {
           clearTimeout(session.turnTimer);
           session.turnTimer = undefined;
         }
-        void this.ensureHydrated(session, state).finally(() => {
-          this.resolveWaiters(session.threadId, turn.id, "terminal");
-        });
+        if (this.waiters.get(threadId)?.size) {
+          void this.ensureHydrated(session, state).finally(() => {
+            this.resolveWaiters(session.threadId, turn.id, "terminal");
+          });
+        }
         return;
       }
       case "item/started": {
@@ -1428,6 +1579,15 @@ function isPluginRoot(candidate: string): boolean {
   } catch {
     return false;
   }
+}
+
+function isMissingThread(error: unknown): boolean {
+  return (
+    error instanceof NerdError &&
+    (error.code === "session_not_found" ||
+      (error.code === "codex_rpc_error" &&
+        /not found|no rollout|not materialized|not persisted|unknown thread/i.test(error.message)))
+  );
 }
 
 function clamp(value: number, min: number, max: number): number {

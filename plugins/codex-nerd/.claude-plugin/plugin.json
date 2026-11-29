@@ -1,6 +1,6 @@
 {
   "name": "codex-nerd",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Delegate hard, bounded, checkable work to a Codex nerd: implementation, review, debugging, tests, algorithms, and verification.",
   "author": {
     "name": "codex-the-nerd contributors"

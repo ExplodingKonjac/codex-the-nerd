@@ -24,6 +24,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      - run: pnpm test:plugin
       - run: node scripts/sync-version.mjs --check
       - run: node scripts/check-plugins.mjs
       - name: Verify the committed plugin bundle is current

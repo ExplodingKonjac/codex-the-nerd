@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const sdk = new URL(
+  "../packages/mcp-server/node_modules/@modelcontextprotocol/sdk/dist/esm/client/",
+  import.meta.url,
+);
+const { Client } = await import(new URL("index.js", sdk));
+const { StdioClientTransport } = await import(new URL("stdio.js", sdk));
+const directory = await fs.mkdtemp(path.join(os.tmpdir(), "nerd-plugin-smoke-"));
+const fixture = path.join(directory, "codex");
+const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+await fs.writeFile(
+  fixture,
+  `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(path.join(root, "scripts/fake-codex.mjs"))} "$@"\n`,
+  { mode: 0o700 },
+);
+let client;
+
+async function connect() {
+  client = new Client({ name: "plugin-smoke", version: "0.0.0" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [path.join(root, "plugins/codex-nerd/server/index.js"), "mcp"],
+      cwd: directory,
+      env: {
+        ...process.env,
+        CODEX_NERD_CODEX_BIN: fixture,
+        CODEX_NERD_SMOKE_DIR: directory,
+        CODEX_NERD_STATE_DIR: path.join(directory, "state"),
+        CODEX_NERD_WORKSPACE: directory,
+        CODEX_NERD_REQUIRE_GIT: "0",
+        CODEX_HOME: path.join(directory, "codex-home"),
+      },
+    }),
+  );
+}
+
+async function call(name, args = {}) {
+  const response = await client.callTool({ name, arguments: args }, undefined, { timeout: 8000 });
+  assert.ok(!response.isError, `${name}: ${JSON.stringify(response.content)}`);
+  assert.ok(response.structuredContent, name);
+  assert.doesNotMatch(JSON.stringify(response), /(?:thread_id|turn_id|session_id)/);
+  return response.structuredContent;
+}
+
+try {
+  await connect();
+  const { tools } = await client.listTools();
+  assert.equal(tools.length, 6);
+  assert.ok(tools.every((tool) => tool.outputSchema));
+  const first = await call("spawn_subagent", { task: "smoke" });
+  const second = await call("spawn_subagent", { task: "keep running" });
+  const id = first.subagent_id;
+  const batch = await call("wait_subagents", {
+    subagent_ids: [second.subagent_id, "missing", id],
+    timeout_seconds: 3,
+  });
+  assert.deepEqual(
+    batch.results.map((entry) => entry.state),
+    ["running", "unavailable", "completed"],
+  );
+  assert.equal(
+    (await call("interrupt_subagent", { subagent_id: second.subagent_id })).interrupt_requested,
+    true,
+  );
+  assert.equal(
+    (await call("wait_subagent", { subagent_id: second.subagent_id, timeout_seconds: 3 })).state,
+    "interrupted",
+  );
+  await client.close();
+  await connect();
+  const recovered = await call("wait_subagent", { subagent_id: id });
+  assert.equal(recovered.report, "Report for smoke");
+  assert.equal(recovered.commands[0].exit_code, 7);
+  assert.ok((await call("list_subagents")).subagents.some((entry) => entry.subagent_id === id));
+  await call("send_input", { subagent_id: id, message: "follow up" });
+  const followUp = await call("wait_subagent", { subagent_id: id, timeout_seconds: 3 });
+  assert.equal(followUp.report, "Report for follow up");
+  console.log("Plugin smoke passed (batch wait, interruption, restart, and continuation).");
+} finally {
+  await client?.close();
+  await fs.rm(directory, { recursive: true, force: true });
+}

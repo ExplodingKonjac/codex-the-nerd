@@ -40,21 +40,17 @@ directory, the app-server handshake, the model catalog, and the workspace.
   directories. Codex may still refuse writes outside git depending on its
   configuration.
 
-## `session_not_found`
+## `subagent_not_found` or `unavailable`
 
-- Session ids are Codex thread ids. `list_sessions` shows the ids available in
-  the workspace.
-- Deleting Codex session files or using a different `CODEX_HOME` makes old ids
-  invalid.
-- On MCP restart, session ids remain valid because Codex persists threads; the
-  server reattaches with `thread/resume`.
+- `list_subagents` shows registered IDs in the workspace. Check `CODEX_HOME`
+  and `CODEX_NERD_STATE_DIR` match the original host configuration.
+- If the underlying conversation was deleted, its saved entry returns `unavailable`.
+- To register conversations from an older release, see [migration](migration-0.4.md).
 
-## `wait_for_turn` keeps returning `running`
+## `wait_subagent` keeps returning `running`
 
-That is normal for long tasks. Check the latest step with `get_session` or the
-progress message, then call `wait_for_turn` again. Do not send a duplicate task.
-If the nerd is going in the wrong direction, `interrupt_turn` and send a
-corrected assignment.
+Check the progress returned by `wait_subagent` or `wait_subagents`. To stop a task,
+call `interrupt_subagent`, then wait for the interrupted state before sending a follow-up.
 
 Calls are capped at `CODEX_NERD_WAIT_MAX_SECONDS` (default 300). Hosts also have
 their own timeouts:
@@ -70,9 +66,8 @@ The server has no interactive approval bridge. It declines command/file-change
 approval requests and errors on permission/elicitation requests, recording the
 request for visibility.
 
-- Prefer `sandbox: "read-only"` for reviews/verification.
-- Keep `sandbox: "workspace-write"` for implementation.
-- Use `approvals: "never"` if you want no escalation requests at all.
+- Prefer `access: "read-only"` for reviews and verification.
+- Keep `access: "workspace-write"` for implementation.
 - If auto-review is unavailable, the session falls back to `never` with a
   warning.
 
@@ -88,16 +83,7 @@ bwrap: No permissions to create a new namespace
 That is a Codex/host sandbox limitation, not an MCP server error. Options:
 
 - enable unprivileged user namespaces for the user, or
-- run Codex with `danger-full-access` for a trusted, isolated workspace
-  (`CODEX_NERD_ALLOW_DANGER=1` and `sandbox: "danger-full-access"`), or
 - use a Codex environment that provides a working sandbox.
-
-The real-Codex E2E harness defaults to `workspace-write`; on restrictive Linux
-hosts run it with:
-
-```bash
-CODEX_NERD_E2E=1 CODEX_NERD_E2E_SANDBOX=danger-full-access pnpm e2e
-```
 
 ## `codex_unsupported`
 
@@ -105,10 +91,10 @@ The installed Codex does not implement an app-server method. Upgrade Codex, or
 pin a supported 0.172.x build. `doctor` prints the detected version; the
 compatibility matrix is in [compatibility.md](compatibility.md).
 
-## `routing_stale` / model missing
+## Model missing
 
-Codex's live catalog no longer contains a curated model id. `list_models`
-returns the real ids; pass one explicitly. Update
+Check the live catalog in Codex or run `doctor` for the curated IDs. Pass a
+supported exact ID to `spawn_subagent`. Update
 `packages/core/src/model-routing.ts` and `pnpm check:models` when a model is
 retired. Until then, Astra/Sol/Terra aliases resolve to the curated ids and may
 fail if Codex rejects them.
@@ -118,7 +104,7 @@ fail if Codex rejects them.
 The plugin runs `node ${PLUGIN_ROOT}/server/index.js mcp`; there is no download
 step. Check, in order:
 
-- `node --version` is ≥ 20.19 on the `PATH` the host uses.
+- `node --version` is ≥ 22.13 on the `PATH` the host uses.
 - `plugins/codex-nerd/server/index.js` exists in the installed plugin copy.
   Marketplace installs copy the plugin body, including `server/`.
 - Run it manually to see the real error:
@@ -153,7 +139,7 @@ step. Check, in order:
 - Add a local MCP entry with `command: ["node", "<absolute path>/server/index.js", "mcp"]`.
 - Use an absolute path: OpenCode may resolve relative paths from a different
   working directory.
-- Tool names are `codex_start_session`, etc.
+- Tool names are `codex_spawn_subagent`, etc.
 
 ## Logs
 

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Node.js ≥ 20.19**.
+- **Node.js ≥ 22.13**.
 - **Codex CLI 0.172.x** on `PATH` and logged in:
 
   ```bash
@@ -42,7 +42,7 @@ For local development without installing:
 claude --plugin-dir ./plugins/codex-nerd
 ```
 
-Claude Code exposes the tools as `mcp__plugin_codex-nerd_codex__<tool>`. The plugin sets a 15-minute per-call timeout and the server emits progress every five seconds, so long `wait_for_turn` calls do not hit the stdio idle timeout.
+Claude Code exposes the tools as `mcp__plugin_codex-nerd_codex__<tool>`.
 
 ## Antigravity
 
@@ -90,25 +90,24 @@ OpenCode uses a manual MCP entry that points at the bundled server. Use an absol
 }
 ```
 
-OpenCode names tools `<server>_<tool>`, so they appear as `codex_start_session`, `codex_send_task`, etc.
+OpenCode names tools `<server>_<tool>`, so they appear as `codex_spawn_subagent`, `codex_wait_subagent`, etc.
 
 ## First delegation
 
 Ask your host agent to use the implementation skill, or call the tools directly:
 
 ```text
-Use codex_start_session with model "sol".
-Then codex_send_task:
+Use codex_spawn_subagent with model "sol" and this task:
   Goal: Add a `slugify(input: string): string` helper to src/strings.ts and a node:test suite.
   Acceptance criteria:
     1. slugify lowercases, trims, and replaces non-alphanumerics with single hyphens.
     2. node --test passes.
     3. The report includes the command and exit code.
   Constraints: no new dependencies; do not touch src/old.ts.
-Then codex_wait_for_turn and summarize the final report.
+Then call codex_wait_subagent with the returned subagent_id and summarize the final report.
 ```
 
-After the turn completes, read `get_changes` and re-run `node --test` yourself. If the report claims something you cannot reproduce, send a follow-up with the discrepancy rather than accepting it.
+After the task completes, inspect the workspace diff and re-run `node --test`. Use `send_input` with the same ID to follow up on a discrepancy.
 
 ## Local development of the server
 

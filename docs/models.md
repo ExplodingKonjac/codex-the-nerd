@@ -3,9 +3,7 @@
 ## Why routing is explicit
 
 The nerd is an execution service, not a router. The calling agent must decide
-how much capability the task deserves. Tool descriptions and server instructions
-therefore carry a small, stable routing table instead of leaving the model id
-unexplained.
+how much capability the task deserves. The server instructions carry the routing table.
 
 | Model | Id / alias | Cost | When |
 | --- | --- | --- | --- |
@@ -27,21 +25,12 @@ what*.
 3. Exact curated id → curated entry.
 4. Anything else → passed to Codex unchanged, with a warning on the session.
 
-The resolved id is echoed in `start_session` and per-turn overrides are allowed
-in `send_task`/`fork_session`.
+Choose the model when calling `spawn_subagent`. Follow-up input uses the conversation's settings.
 
 ## Live catalog
 
-`list_models` calls `model/list` on the running app-server (cached for five
-minutes) and returns:
-
-- `default_model` — Codex's current default.
-- `models[]` — id, display name, description, reasoning efforts, service tiers,
-  and `routing` for curated entries.
-- `routing_stale` — true when a curated id is missing from the live catalog.
-
-`doctor` runs the same check and reports `model_routing` as `ok` or `warn`.
-`pnpm check:models` is the CI/release gate.
+`doctor` checks the catalog and reports `model_routing` as `ok` or `warn`.
+Use `pnpm check:models` to check curated aliases against a logged-in Codex installation.
 
 ## Updating the table
 

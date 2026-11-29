@@ -32,11 +32,11 @@ The tool descriptions teach the agent to pick deliberately:
 | **GPT 6.2 Sol** (`gpt-6.2-sol`, alias `sol`) | Most economic, default | Most general work: implementation from a precise plan, code review, debugging, tests, verification. |
 | **GPT 6.1 Terra** (`gpt-6.1-terra`, alias `terra`) | Cheapest | Dummy work: boilerplate, renames, formatting, simple scaffolding. |
 
-`list_models` returns the live Codex catalog and marks these curated tiers; it reports `routing_stale` if a curated id disappears.
+`doctor` checks the Codex catalog and warns if a curated ID is missing.
 
 ## Install
 
-Requirements: Node.js ≥ 20.19, Codex CLI 0.172.x installed and logged in (`codex login`), and a git worktree (recommended).
+Requirements include Node.js ≥ 22.13, Codex CLI 0.172.x installed and logged in (`codex login`), and a git worktree by default.
 
 The plugin ships a self-contained server bundle (`plugins/codex-nerd/server/index.js`). Nothing is fetched from npm at install or run time.
 
@@ -82,7 +82,7 @@ Add the MCP server manually, pointing at the bundled entry point with an absolut
 }
 ```
 
-OpenCode exposes the tools as `codex_start_session`, `codex_send_task`, etc.
+OpenCode exposes the tools as `codex_spawn_subagent`, `codex_wait_subagent`, etc.
 
 Check the environment at any time from a checkout:
 
@@ -92,30 +92,22 @@ node plugins/codex-nerd/server/index.js doctor
 
 ## The delegation loop
 
-1. **`start_session`** — create a Codex thread in the workspace. Choose a model, sandbox, and approval policy.
-2. **`send_task`** — send the goal plus checkable acceptance criteria and constraints. They are passed through as the assignment prompt; it returns a turn id immediately.
-3. **`wait_for_turn`** — block until the turn ends (60s default, 300s max). On timeout it returns `running`; call it again. Progress notifications keep host idle timeouts alive.
-4. **Verify** — inspect the final report and `get_changes`, then re-run the claimed verification yourself.
-5. **Manage** — `interrupt_turn` for a wrong direction, `fork_session` for a parallel alternative, `close_session` when finished.
+1. Call **`spawn_subagent`** with the goal, constraints, and acceptance criteria. Save the returned `subagent_id`.
+2. Call **`wait_subagent`** for the report or **`wait_subagents`** to check several tasks together.
+3. Verify the result in the workspace. Use **`send_input`** for follow-ups or **`interrupt_subagent`** to stop a running task.
 
-Every turn is persisted by Codex. A session id is the Codex thread id, so sessions survive MCP restarts and can be resumed.
+The local database preserves IDs across restarts. Find saved tasks with `list_subagents`. See the [0.4.0 upgrade guide](docs/migration-0.4.md) to migrate conversations from 0.3.x.
 
 ## MCP surface
 
 | Tool | Purpose |
 | --- | --- |
-| `start_session` | Create a Codex thread bound to workspace, model, sandbox, and approvals |
-| `send_task` | Send a self-contained assignment (never blocks) |
-| `wait_for_turn` | Wait for the terminal report, evidence, and changed files |
-| `get_session` | Status, usage, pending approval, last report |
-| `list_sessions` | Find an existing Codex session to resume |
-| `interrupt_turn` | Stop the active turn |
-| `fork_session` | Branch a parallel alternative |
-| `get_transcript` | Paged transcript of messages, commands, and changes |
-| `get_changes` | Changed files and unified diffs |
-| `review_changes` | Codex's native review mode |
-| `list_models` | Live model catalog + curated routing |
-| `close_session` | Detach, archive, or delete |
+| `spawn_subagent` | Start a task and return a durable ID |
+| `send_input` | Continue the conversation or explicitly steer a running task |
+| `wait_subagent` | Wait for progress or a report with evidence |
+| `wait_subagents` | Poll or wait for one of several tasks |
+| `interrupt_subagent` | Request interruption of the active task |
+| `list_subagents` | Find tasks registered in a workspace |
 
 Five prompts (`implement_task`, `review_code`, `debug_failure`, `verify_changes`, `solve_problem`) and five host-native skills ship in the plugin.
 
@@ -123,11 +115,9 @@ Five prompts (`implement_task`, `review_code`, `debug_failure`, `verify_changes`
 
 - Default sandbox is `workspace-write`.
 - Default approvals are Codex `on-request` routed to `auto_review`; escalation requests are risk-reviewed by Codex.
-- There is no interactive approval bridge: any approval request that reaches the server is declined and surfaced in `get_session` / `wait_for_turn` warnings.
-- `danger-full-access` requires `CODEX_NERD_ALLOW_DANGER=1`.
+- Interactive approval requests that reach the server are declined and logged.
 - A workspace must exist, be a directory, and not be `/`, the home directory itself, or a `.git` path; symlinks are resolved.
 - The Codex sandbox confines writes to the session workspace.
-- Deleting a session requires `confirm: true`.
 
 See [docs/security.md](docs/security.md) for the full model.
 

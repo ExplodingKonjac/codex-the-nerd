@@ -6,6 +6,7 @@ import {
   type NerdConfig,
   SERVER_INSTRUCTIONS,
   SessionManager,
+  SubagentManager,
 } from "@codex-the-nerd/core";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerPrompts } from "./prompts";
@@ -16,12 +17,13 @@ export interface CreateNerdServerOptions {
   config?: NerdConfig;
   logger?: Logger;
   version?: string;
-  manager?: SessionManager;
+  sessions?: SessionManager;
+  manager?: SubagentManager;
 }
 
 export interface NerdServer {
   server: McpServer;
-  manager: SessionManager;
+  manager: SubagentManager;
   config: NerdConfig;
   logger: Logger;
 }
@@ -49,8 +51,8 @@ export function createNerdServer(options: CreateNerdServerOptions = {}): NerdSer
     { instructions: SERVER_INSTRUCTIONS },
   );
 
-  const manager =
-    options.manager ??
+  const sessions =
+    options.sessions ??
     new SessionManager({
       config,
       logger,
@@ -65,6 +67,7 @@ export function createNerdServer(options: CreateNerdServerOptions = {}): NerdSer
       },
     });
 
+  const manager = options.manager ?? new SubagentManager(config, sessions);
   registerTools({ server, manager, config, logger });
   registerPrompts(server);
 

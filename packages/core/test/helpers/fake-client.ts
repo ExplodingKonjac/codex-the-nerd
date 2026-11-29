@@ -53,6 +53,10 @@ export class FakeCodexClient implements CodexClient {
     return {};
   }
 
+  async readAccount(): ReturnType<CodexClient["readAccount"]> {
+    return { account: { type: "apiKey" }, userId: null, requiresOpenaiAuth: true };
+  }
+
   onNotification(handler: (notification: any) => void): void {
     this.notificationHandler = handler;
   }
@@ -216,9 +220,14 @@ export class FakeCodexClient implements CodexClient {
 
   async listTurns(params: any): Promise<any> {
     this.calls.push({ method: "thread/turns/list", params });
+    if (!this.threads.has(params.threadId))
+      throw new NerdError("codex_rpc_error", "thread not found");
+    const offset = Number(params.cursor ?? 0);
+    const turns = [...(this.turns.get(params.threadId) ?? [])].reverse();
+    const end = offset + (params.limit ?? turns.length);
     return {
-      data: [...(this.turns.get(params.threadId) ?? [])].reverse(),
-      nextCursor: null,
+      data: turns.slice(offset, end),
+      nextCursor: end < turns.length ? String(end) : null,
       backwardsCursor: null,
     };
   }
@@ -235,9 +244,12 @@ export class FakeCodexClient implements CodexClient {
         completedAtMs: item.completedAtMs ?? null,
       })),
     );
+    if (params.sortDirection === "desc") data.reverse();
+    const offset = Number(params.cursor ?? 0);
+    const end = offset + (params.limit ?? data.length);
     return {
-      data,
-      nextCursor: null,
+      data: data.slice(offset, end),
+      nextCursor: end < data.length ? String(end) : null,
       backwardsCursor: null,
     };
   }

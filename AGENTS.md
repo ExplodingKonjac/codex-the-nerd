@@ -39,8 +39,9 @@ CODEX_NERD_E2E=1 pnpm e2e
 
 1. **stdout is protocol.** The MCP server must never write non-JSON-RPC bytes to
    stdout. Logs go to stderr via `Logger`.
-2. **Session ids are Codex thread ids.** Do not introduce a second durable id.
-   Reattach with `thread/resume`.
+2. **The MCP API uses durable subagent IDs.** SQLite maps them to Codex homes,
+   thread IDs, and workspaces. Codex owns task history. Reattach with `thread/resume`;
+   keep backend IDs outside the public tool contract.
 3. **Model routing text is user-facing.** Astra/Sol/Terra descriptions in tool
    descriptions, server instructions, skills, and docs must stay consistent with
    `packages/core/src/model-routing.ts`. Tests assert the table.

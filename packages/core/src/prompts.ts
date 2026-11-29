@@ -29,11 +29,10 @@ export function buildTaskPrompt(options: {
 export const SERVER_INSTRUCTIONS = `codex-the-nerd gives you a Codex subagent for hard, bounded tasks: implementing a precise plan, fixing a reproducible bug, reviewing a diff, writing tests, solving a constrained algorithm, or verifying a change.
 
 Workflow:
-1. start_session once per task stream, in the project workspace.
-2. send_task with the goal, acceptance criteria, constraints, and the evidence you expect. It returns a turn id immediately.
-3. wait_for_turn (60s default). If it returns running, inspect the intermediate progress and call it again; do not assume success.
-4. Inspect the report, evidence, and changes. Treat the subagent's claims as claims: re-run verification before you rely on them.
-5. interrupt_turn for a wrong direction; fork_session for parallel alternatives; close_session when done.
+1. Call spawn_subagent with the goal, acceptance criteria, constraints, and evidence you expect. Use read-only access for review and verification.
+2. Keep the returned subagent_id. Call wait_subagent for the report or wait_subagents to poll several tasks together.
+3. Inspect the report and command evidence. Verify claims yourself and check the workspace diff.
+4. Use send_input to continue a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
 
 ${modelRoutingInstructions()}
 

@@ -4,14 +4,11 @@ Delegate hard, bounded, checkable work to a Codex nerd.
 
 ## What it provides
 
-- A stdio MCP server, bundled at `server/index.js`, that manages Codex sessions
-  in your workspace: `start_session`, `send_task`, `wait_for_turn`,
-  `get_session`, `list_sessions`, `interrupt_turn`, `fork_session`,
-  `get_transcript`, `get_changes`, `review_changes`, `list_models`,
-  `close_session`.
+- A bundled stdio server with `spawn_subagent`, `send_input`, `wait_subagent`,
+  `wait_subagents`, `interrupt_subagent`, and `list_subagents`.
 - Five delegation skills: implementation, code review, debugging, verification, algorithms.
 - An Antigravity delegation rule.
-- Astra/Sol/Terra model routing exposed in the tool descriptions.
+- Astra/Sol/Terra routing in the server instructions.
 
 The server is bundled into the plugin, so installation does not fetch anything
 from npm.
@@ -65,15 +62,14 @@ The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json`
 
 ## Requirements
 
-- Node.js >= 20.19
+- Node.js >= 22.13
 - Codex CLI 0.172.x installed and logged in (`codex login`)
 - A git worktree (recommended; set `CODEX_NERD_REQUIRE_GIT=0` to allow non-git)
 
 ## Safety
 
-Default sessions use `sandbox: workspace-write` with Codex `auto_review` for
-escalation requests. Interactive approvals are declined and surfaced as
-warnings. `danger-full-access` requires `CODEX_NERD_ALLOW_DANGER=1`.
+Default tasks use `workspace-write` with Codex `auto_review`. Use
+`access: "read-only"` for review and verification.
 
 Run the bundled doctor from a checkout:
 

@@ -36,18 +36,14 @@ sandbox, which defaults to `workspace-write` and confines writes to the session
 workspace. If a caller must be prevented from choosing a directory, run the MCP
 server in a container or under an account that cannot read that directory.
 
-Image attachments are resolved with `realpath` and must be regular files inside
-the session workspace.
-
 ## Execution policy
 
 | Layer | Default | Override |
 | --- | --- | --- |
-| Sandbox | `workspace-write` | per-session `sandbox` |
-| Approval policy | `on-request` | `approvals: "never"` |
+| Sandbox | `workspace-write` | `access: "read-only"` |
+| Approval policy | `on-request` | fallback to `never` |
 | Approval reviewer | `auto_review` | fallback to `never` with a warning |
 | Interrupt on overrun | off | `CODEX_NERD_MAX_TURN_MINUTES` |
-| Full access | blocked | `CODEX_NERD_ALLOW_DANGER=1` + per-session opt-in |
 
 `auto_review` asks Codex's risk-based reviewer to decide on sandbox escapes,
 blocked network access, MCP approval prompts, and similar escalations. This
@@ -56,8 +52,7 @@ server does **not** implement an interactive approval bridge:
 - Command/file-change approval requests that still reach the server are
   declined.
 - Permission/elicitation requests are answered with an error and recorded.
-- The request is surfaced as `pending_approval` in `get_session` and as a
-  warning in `wait_for_turn`.
+- The server logs the declined request.
 
 If a task needs interactive approvals, it is not a good nerd task; make the
 policy explicit, narrow the scope, or run it interactively in Codex.
@@ -71,7 +66,8 @@ policy explicit, narrow the scope, or run it interactively in Codex.
   `CODEX_NERD_LOG=debug` (and even then, only metadata by default).
 - Logger context keys matching token/secret/password/api-key/authorization/cookie
   are redacted.
-- Session ids are Codex thread ids and may appear in logs.
+- Backend IDs may appear in local logs. Keep the state directory private.
+  The database contains conversation mappings and workspace paths.
 
 ## Prompt injection and untrusted content
 
@@ -99,9 +95,6 @@ action on its own.
 
 ## Destructive operations
 
-- `close_session` with `delete` requires `confirm: true`.
-- `interrupt_turn` is destructive only to the in-flight turn; the thread
-  remains.
+- `interrupt_subagent` stops the in-flight task and preserves the conversation.
+- Archive or delete conversations in Codex.
 - The server never runs a shell command itself; it only asks Codex to.
-- The `danger-full-access` sandbox bypasses Codex's filesystem sandbox and must
-  be enabled deliberately.

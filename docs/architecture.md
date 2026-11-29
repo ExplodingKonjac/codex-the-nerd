@@ -4,25 +4,28 @@
 
 ```
 Claude Code / Antigravity / OpenCode
-        │  stdio MCP (tools, prompts, progress, cancellation)
+        │  stdio MCP
         ▼
 codex-the-nerd (Node.js, TypeScript)
-  ├─ tool layer        validation, rendering, truncation, progress
-  ├─ session manager   per-thread state, event journal, waiters, limits
-  ├─ CodexBackend      typed JSON-RPC client
+  ├─ tools             validation and rendering
+  ├─ subagent manager  SQLite registry, dispatch, and batch observation
+  ├─ session manager   per-thread state and history
+  ├─ app-server client typed JSON-RPC
   └─ config / logging / doctor / model routing
         ▼  `codex app-server --listen stdio://`
 Codex (threads, turns, sandbox, auto-review, model catalog)
 ```
 
-One app-server child is spawned lazily per MCP process and multiplexes every session. Codex persists threads under `CODEX_HOME`; the MCP server is intentionally stateless across restarts.
+One app-server child is spawned lazily per MCP process and multiplexes all tasks.
+Codex persists conversation history under `CODEX_HOME`. SQLite persists public IDs
+and submission metadata.
 
 ## Packages
 
 | Package | Name | Responsibility |
 | --- | --- | --- |
 | `packages/core` | `@codex-the-nerd/core` (private) | app-server protocol types, JSON-RPC client, session manager, workspace policy, prompts, model routing |
-| `packages/mcp-server` | `codex-the-nerd` (private) | `mcp` and `doctor` CLI, 12 tools, 5 prompts, rendering |
+| `packages/mcp-server` | `codex-the-nerd` (private) | `mcp`, `doctor`, and `migrate` CLI, six tools and five prompts |
 
 `packages/mcp-server` is private: the shipped artifact is the bundled
 `plugins/codex-nerd/server/index.js`, built by `scripts/build-plugin.mjs` with
@@ -39,47 +42,25 @@ The plugin is self-contained; nothing is installed from npm.
   Claude Code uses `${CLAUDE_PLUGIN_ROOT}/server/index.js`, Antigravity and
   Agent Plugins use `${PLUGIN_ROOT}/server/index.js`.
 - CI rebuilds the bundle and fails if the committed copy differs from source;
-  it also runs the bundle's `--version` and `check:plugins` smoke checks.
+  it also runs a stdio MCP smoke test against a simulated Codex app-server.
 - OpenCode has no portable plugin format and is configured manually with an
   absolute path to the same bundle.
 
-Users still need Node.js ≥ 20.19 and a Codex installation.
+Users need Node.js ≥ 22.13 and a Codex installation.
 
-## Session identity
+## Identity and execution
 
-A **`session_id` is the Codex thread id** (UUIDv7). There is no second session registry:
-
-- `start_session` calls `thread/start`.
-- Any tool call on an unknown id calls `thread/resume` (or `thread/read`) to reattach.
-- `list_sessions` queries `thread/list` with `cwd` for interactive and app-server
-  sources across all model providers.
-- Sessions created by this server carry `threadSource: "codex-the-nerd"` and `managed: true`.
-- Individual turns are addressed by Codex turn ids.
-
-Consequences: sessions survive MCP restarts, can be resumed by id, and are visible to other Codex clients (IDE/TUI). Deleting Codex session files invalidates the ids.
-
-## Turn lifecycle
-
-```
-send_task
-  ├─ no active turn → turn/start
-  └─ active turn    → turn/steer (expectedTurnId)
-                         └─ on race/end → refresh → start a new turn
-
-turn/started      → state active, create TurnState
-item/started      → lastStep for progress
-item/completed    → cache item/report
-turn/completed    → state idle, hydrate items, resolve waiters
-turn/interrupt    → terminal status "interrupted"
-```
-
-The manager keeps:
-
-- a ring buffer of the last 500 events per thread (debugging),
-- the last 20 turns per thread with terminal snapshots,
-- a waiter set keyed by thread, so a turn that finishes before `wait_for_turn` returns is not lost.
-
-`wait_for_turn` first checks for a terminal snapshot, then registers a waiter and re-checks. On completion the manager hydrates the turn through `thread/items/list` if the completion payload only carried a summary, then resolves waiters. Timeouts resolve as `running`; caller aborts resolve as `cancelled` without interrupting the turn.
+- Spawn creates a thread, registers its ID, then dispatches the first task.
+- SQLite claims coordinate submissions across MCP processes. An uncertain
+  submission is reconciled against the last known task before retrying.
+- Wait operations observe local notifications and periodically read persisted
+  history for tasks owned by another process. Batch waits share a deadline
+  and return compact status records.
+- A terminal report reads Codex's item history newest-first with a bounded
+  scan. Reviews, command outcomes, and recorded file changes contribute to
+  the response.
+- On reconnect, history is readable by the registered ID. Continued tasks
+  use `thread/resume` before dispatch.
 
 ## App-server client
 
@@ -99,8 +80,7 @@ The generated protocol types are vendored from `codex-cli 0.172.0` under `packag
 - Workspace resolution: explicit arg → `CODEX_NERD_WORKSPACE` → MCP `roots/list` → `CLAUDE_PROJECT_DIR` → process cwd. There is no allowlist of roots; see [decisions/0005-no-allowed-roots.md](decisions/0005-no-allowed-roots.md).
 - Symlinks are resolved before checks; `.git` metadata, `/`, and the home directory itself are rejected.
 - Session sandbox defaults to `workspace-write`; approvals default to `on-request` + Codex `auto_review`.
-- `danger-full-access` is gated by `CODEX_NERD_ALLOW_DANGER=1`.
-- Attachment paths must resolve inside the session workspace.
+- The MCP caller chooses `read-only` or `workspace-write`.
 
 ## Failure model
 
@@ -108,11 +88,11 @@ The generated protocol types are vendored from `codex-cli 0.172.0` under `packag
 | --- | --- |
 | Codex missing/not logged in | `NerdError` with an actionable hint; `doctor` reports it |
 | app-server method missing | mapped to `codex_unsupported` with an upgrade hint |
-| app-server crash | in-flight requests reject; sessions marked stale; one restart on next call |
-| turn timeout | `wait_for_turn` returns `running`, not an error |
-| approval request | declined, recorded on the session, surfaced in warnings |
+| app-server crash | in-flight requests reject, cache is cleared, next call reconnects |
+| wait timeout | current status is returned, including `running` |
+| approval request | declined and logged |
 | auto-review unsupported | one retry with `approvals: "never"` + warning |
-| stale curated model | `list_models.routing_stale`, `doctor` warning, no hard failure |
+| stale curated model | `doctor` warning |
 
 ## Plugin fusion
 

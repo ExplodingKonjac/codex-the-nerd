@@ -1,4 +1,4 @@
-import { buildTaskPrompt, modelRoutingTable } from "@codex-the-nerd/core";
+import { buildTaskPrompt } from "@codex-the-nerd/core";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
@@ -21,6 +21,7 @@ function promptText(args: {
   acceptance_criteria?: string;
   constraints?: string;
   emphasis: string;
+  readOnly?: boolean;
 }): string {
   const criteria = (args.acceptance_criteria ?? "")
     .split("\n")
@@ -36,21 +37,17 @@ function promptText(args: {
     ...(constraints.length ? { constraints } : {}),
   });
   const workspaceLine = args.workspace ? `Workspace: ${args.workspace}\n\n` : "";
-  return `Delegate this assignment to a Codex session.
+  return `Delegate this assignment to a Codex subagent.
 
-${workspaceLine}1. Call codex_start_session with the workspace. Use model "sol" unless the task is clearly mechanical (use "terra") or genuinely hard (use "astra").
-2. Call codex_send_task with:
+${workspaceLine}1. Call spawn_subagent${args.readOnly ? ' with access "read-only"' : ""}. Use model "sol" unless the task is clearly mechanical (use "terra") or genuinely hard (use "astra"). Pass this as task:
 ${assignment
   .split("\n")
   .map((line) => `   ${line}`)
   .join("\n")}
-3. Call codex_wait_for_turn. If it returns running, inspect progress and call it again. Do not assume success on timeout.
-4. Verify the claimed result yourself before reporting back. Read get_changes for the actual diff and re-run the key commands.
+2. Call wait_subagent with the returned subagent_id. If it returns running, inspect progress and call it again.
+3. Verify the result before reporting back. Inspect the workspace diff and re-run the key commands.
 
-${args.emphasis}
-
-Model routing:
-${modelRoutingTable()}`;
+${args.emphasis}`;
 }
 
 export function registerPrompts(server: McpServer): void {
@@ -95,6 +92,7 @@ export function registerPrompts(server: McpServer): void {
             type: "text",
             text: promptText({
               ...args,
+              readOnly: true,
               emphasis:
                 "Ask for findings ordered by severity, file:line references, the failure scenario, and a suggested fix. Refuse vague style opinions.",
             }),
@@ -145,8 +143,9 @@ export function registerPrompts(server: McpServer): void {
             type: "text",
             text: promptText({
               ...args,
+              readOnly: true,
               emphasis:
-                "Instruct the subagent not to modify code. Require raw command output and exit codes, not summaries.",
+                "Ask for pass, fail, or blocked, with commands and exit codes. Re-run the important checks yourself.",
             }),
           },
         },

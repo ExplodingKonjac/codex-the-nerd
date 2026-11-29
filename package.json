@@ -1,12 +1,12 @@
 {
   "name": "codex-the-nerd-monorepo",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Codex as a disciplined subagent MCP service, distributed as a self-contained plugin for Claude Code, Antigravity, and OpenCode.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.13.0"
   },
   "packageManager": "pnpm@10.24.0",
   "scripts": {
@@ -22,6 +22,7 @@
     "check:versions": "node scripts/sync-version.mjs --check",
     "check:plugins": "node scripts/check-plugins.mjs",
     "check:models": "node scripts/check-models.mjs",
+    "test:plugin": "node scripts/smoke-plugin.mjs",
     "e2e": "node scripts/e2e.mjs",
     "doctor": "node plugins/codex-nerd/server/index.js doctor"
   },

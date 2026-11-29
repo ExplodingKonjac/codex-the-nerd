@@ -108,11 +108,16 @@ export function agentMessageText(item: ThreadItem): string | null {
 
 export function extractReport(turn: Turn | null, fallbackItems?: ThreadItem[]): string | null {
   const items = turn?.items?.length ? turn.items : (fallbackItems ?? []);
+  let fallback: string | null = null;
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index];
-    if (item?.type === "agentMessage" && item.text.trim()) return item.text;
+    if (item?.type === "exitedReviewMode" && item.review.trim()) return item.review;
+    if (item?.type === "agentMessage" && item.text.trim()) {
+      if (item.phase === "final_answer") return item.text;
+      fallback ??= item.text;
+    }
   }
-  return null;
+  return fallback;
 }
 
 export function extractEvidence(
@@ -240,6 +245,8 @@ export function normalizeItem(
         role: "assistant",
         text: shorten(item.text, LIMITS.itemText),
       };
+    case "exitedReviewMode":
+      return { ...base, type: "review_result", text: shorten(item.review, LIMITS.itemText) };
     case "commandExecution":
       return {
         ...base,

@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+
+const file = path.join(process.env.CODEX_NERD_SMOKE_DIR, "history.json");
+const threads = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+const save = () => fs.writeFileSync(file, JSON.stringify(threads));
+const send = (message) =>
+  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+
+for await (const line of readline.createInterface({ input: process.stdin })) {
+  const { id, method, params } = JSON.parse(line);
+  if (id === undefined) continue;
+  const record = threads[params?.threadId];
+  let result;
+  switch (method) {
+    case "initialize":
+      result = {
+        userAgent: "smoke",
+        codexHome: process.env.CODEX_HOME,
+        platformOs: process.platform,
+      };
+      break;
+    case "thread/start": {
+      const threadId = randomUUID();
+      const timestamp = Math.floor(Date.now() / 1000);
+      const thread = {
+        id: threadId,
+        cwd: params.cwd,
+        status: { type: "idle" },
+        threadSource: params.threadSource,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        name: null,
+        turns: [],
+        preview: "",
+        ephemeral: false,
+      };
+      threads[threadId] = {
+        thread,
+        history: [],
+        model: params.model,
+        sandbox: { type: params.sandbox === "read-only" ? "readOnly" : "workspaceWrite" },
+        approvalPolicy: "on-request",
+      };
+      save();
+      result = { thread, model: params.model };
+      break;
+    }
+    case "thread/name/set":
+      record.thread.name = params.name;
+      save();
+      result = {};
+      break;
+    case "thread/resume":
+      result = record;
+      break;
+    case "thread/turns/list":
+      result = record && {
+        data: record.history.slice().reverse().slice(0, params.limit),
+        nextCursor: null,
+      };
+      break;
+    case "thread/items/list": {
+      const turn = record?.history.find((entry) => entry.id === params.turnId);
+      result = turn && {
+        data: turn.items.map((item) => ({ turnId: turn.id, item })),
+        nextCursor: null,
+      };
+      break;
+    }
+    case "turn/start": {
+      const input = params.input[0].text;
+      const turn = { id: randomUUID(), status: "inProgress", itemsView: "summary", items: [] };
+      record.history.push(turn);
+      record.thread.status = { type: "active" };
+      save();
+      result = { turn };
+      if (!input.includes("keep running")) {
+        setTimeout(() => {
+          turn.status = "completed";
+          turn.items = [
+            {
+              id: randomUUID(),
+              type: "commandExecution",
+              command: "check",
+              status: "failed",
+              exitCode: 7,
+            },
+            {
+              id: randomUUID(),
+              type: "agentMessage",
+              phase: "final_answer",
+              text: `Report for ${input.split("\n").at(-1)}`,
+            },
+          ];
+          record.thread.status = { type: "idle" };
+          save();
+          send({
+            method: "turn/completed",
+            params: { threadId: params.threadId, turn: { ...turn, items: [] } },
+          });
+        }, 100);
+      }
+      break;
+    }
+    case "turn/interrupt": {
+      const turn = record.history.find((entry) => entry.id === params.turnId);
+      turn.status = "interrupted";
+      record.thread.status = { type: "idle" };
+      save();
+      send({ method: "turn/completed", params: { threadId: params.threadId, turn } });
+      result = {};
+      break;
+    }
+  }
+  if (result === undefined)
+    send({ id, error: { code: -32602, message: "thread not found or unsupported by fixture" } });
+  else send({ id, result });
+}

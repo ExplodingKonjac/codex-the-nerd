@@ -4,7 +4,7 @@ Verified on 2026-11-28 against locally installed tools.
 
 | Component | Tested | Notes |
 | --- | --- | --- |
-| Node.js | 20.19+ (CI 20/22/24) | ESM-only packages |
+| Node.js | 22.13+ (CI 22/24) | Uses built-in SQLite |
 | Codex CLI | 0.172.0 | app-server protocol is experimental; types are vendored |
 | Claude Code | 2.1.283 | plugin manifest, marketplace, MCP, skills |
 | Antigravity CLI | 1.5.18 | fused plugin + native MCP config, strict validation |
@@ -15,8 +15,8 @@ Verified on 2026-11-28 against locally installed tools.
 ## Codex version policy
 
 `codex-the-nerd` requires a Codex that supports the methods it uses:
-`thread/start|resume|fork|archive|delete|unsubscribe|read|list|turns/list|items/list`,
-`turn/start|steer|interrupt`, `review/start`, `model/list`, `account/read`.
+`thread/start|resume|read|name/set|list|turns/list|items/list`,
+`turn/start|steer|interrupt`, `model/list`, `account/read`.
 
 - **Tested:** `0.172.x`. `doctor` reports it as `(tested)`.
 - **Other versions:** allowed, with a warning. `initialize` and `model/list`
@@ -35,9 +35,7 @@ once with `approvals: "never"` and returns a warning.
 - Plugin MCP tools are named `mcp__plugin_codex-nerd_codex__<tool>`.
 - Tool search is on by default; the server's instructions and tool descriptions
   are discoverable by search.
-- Long calls move to a background task after two minutes in the main
-  conversation; `wait_for_turn` emits progress and is also safe to call
-  repeatedly.
+- Use `wait_subagent` or `wait_subagents` to check progress repeatedly.
 - The plugin `.mcp.json` sets a 15-minute per-tool-call timeout.
 - claude.ai/Cowork do not run local stdio plugin servers; this is a local
   Claude Code plugin.
@@ -56,7 +54,7 @@ once with `approvals: "never"` and returns a warning.
 
 - Configured manually: add a local MCP server whose command is
   `["node", "<checkout>/plugins/codex-nerd/server/index.js", "mcp"]`.
-- Tools are named `<server>_<tool>` → `codex_start_session`, etc.
+- Tools are named `<server>_<tool>` → `codex_spawn_subagent`, etc.
 - Code Mode is the default; tools are grouped under `codex`.
 - Set `timeout.execution` to 15 minutes to match the other hosts.
 
@@ -66,7 +64,7 @@ The server uses MCP SDK v1, which negotiates classic revisions up to
 2025-11-25. It does not require the 2026-07-28 revision. This maximizes
 compatibility with hosts that still use the classic `initialize` handshake.
 The tasks extension is not implemented; async behavior is modeled explicitly by
-`send_task` + `wait_for_turn`.
+`spawn_subagent` + `wait_subagent` or `wait_subagents`.
 
 ## Versioning
 
@@ -81,7 +79,7 @@ The tasks extension is not implemented; async behavior is modeled explicitly by
 
 ## Minimum versions
 
-- Node `>=20.19.0`
+- Node `>=22.13.0`
 - Claude Code `>=2.1.28x` (plugin MCP support; tool search is optional)
 - Antigravity `>=1.5`
 - OpenCode `>=2.3.0` (manual MCP configuration)

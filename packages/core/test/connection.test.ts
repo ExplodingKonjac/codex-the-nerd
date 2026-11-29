@@ -80,6 +80,28 @@ function makeClient(requestsRef: { current: any[] }) {
 }
 
 describe("AppServerClient", () => {
+  it("can retry initialization after the child fails to spawn", async () => {
+    const failed = new FakeChild();
+    const { child } = fakeSpawn();
+    let attempts = 0;
+    const client = new AppServerClient({
+      command: "codex",
+      args: [],
+      env: {},
+      logger: silentLogger,
+      clientVersion: "test",
+      spawnFn: () => {
+        if (attempts++ > 0) return child as never;
+        queueMicrotask(() => failed.emit("error", new Error("ENOENT")));
+        return failed as never;
+      },
+    });
+    await expect(client.ensureStarted()).rejects.toMatchObject({ code: "codex_not_installed" });
+    await expect(client.ensureStarted()).resolves.toMatchObject({ codexHome: "/tmp/codex" });
+    expect(attempts).toBe(2);
+    await client.close();
+  });
+
   it("initializes, sends initialized, and calls typed methods", async () => {
     const requests: { current: any[] } = { current: [] };
     const { client } = makeClient(requests);

@@ -1,4 +1,10 @@
-import { createLogger, type Logger, loadConfig } from "@codex-the-nerd/core";
+import {
+  createLogger,
+  type Logger,
+  loadConfig,
+  SessionManager,
+  SubagentManager,
+} from "@codex-the-nerd/core";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { formatDoctorReport, runDoctor } from "./doctor";
 import { createNerdServer } from "./server";
@@ -9,6 +15,7 @@ const HELP = `codex-the-nerd ${VERSION} — Codex as a disciplined subagent MCP 
 Usage:
   codex-the-nerd mcp            Run the MCP server over stdio (used by plugins)
   codex-the-nerd doctor [--json] Check Codex, authentication, workspace, and model catalog
+  codex-the-nerd migrate         Register previously saved codex-the-nerd tasks
   codex-the-nerd --version      Print the version
   codex-the-nerd --help         Print this help
 
@@ -66,6 +73,21 @@ async function runDoctorCli(json: boolean): Promise<void> {
   void logger;
 }
 
+async function runMigration(): Promise<void> {
+  const config = loadConfig();
+  const logger = createLogger({ level: config.logLevel, format: config.logFormat });
+  const manager = new SubagentManager(
+    config,
+    new SessionManager({ config, logger, clientVersion: VERSION }),
+  );
+  try {
+    const { imported, existing } = await manager.migrate();
+    process.stdout.write(`Imported ${imported} subagents. ${existing} were already registered.\n`);
+  } finally {
+    await manager.shutdown();
+  }
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const command = args[0];
@@ -84,6 +106,10 @@ async function main(): Promise<void> {
   }
   if (command === "doctor") {
     await runDoctorCli(args.includes("--json"));
+    return;
+  }
+  if (command === "migrate") {
+    await runMigration();
     return;
   }
 

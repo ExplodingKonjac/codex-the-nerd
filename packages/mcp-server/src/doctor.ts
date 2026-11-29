@@ -1,8 +1,13 @@
 import { execFile as execFileCallback } from "node:child_process";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { promisify } from "node:util";
-import { createLogger, MODEL_ROUTING, type NerdConfig, SessionManager } from "@codex-the-nerd/core";
+import {
+  asNerdError,
+  createLogger,
+  MODEL_ROUTING,
+  type NerdConfig,
+  SessionManager,
+  SubagentManager,
+} from "@codex-the-nerd/core";
 
 const execFile = promisify(execFileCallback);
 
@@ -43,8 +48,8 @@ export async function runDoctor(config: NerdConfig, version: string): Promise<Do
 
   checks.push({
     name: "node",
-    status: nodeAtLeast(process.versions.node, 20, 19) ? "ok" : "error",
-    detail: `Node ${process.version} (requires >=20.19.0)`,
+    status: nodeAtLeast(process.versions.node, 22, 13) ? "ok" : "error",
+    detail: `Node ${process.version} (requires >=22.13.0)`,
   });
 
   try {
@@ -82,28 +87,29 @@ export async function runDoctor(config: NerdConfig, version: string): Promise<Do
     });
   }
 
+  const manager = new SessionManager({ config, logger, clientVersion: version });
+  const subagents = new SubagentManager(config, manager);
   try {
-    await fs.mkdir(config.stateDir, { recursive: true });
-    const probe = path.join(config.stateDir, `.doctor-${process.pid}`);
-    await fs.writeFile(probe, "ok", "utf8");
-    await fs.rm(probe, { force: true });
+    subagents.checkState();
     checks.push({ name: "state_dir", status: "ok", detail: config.stateDir });
   } catch (error) {
+    const nerdError = asNerdError(error);
     checks.push({
       name: "state_dir",
-      status: "warn",
-      detail: `State directory is not writable: ${error instanceof Error ? error.message : String(error)}`,
+      status: "error",
+      detail: `${nerdError.message} ${nerdError.details ?? ""}`,
     });
   }
-
-  let manager: SessionManager | null = null;
   try {
-    manager = new SessionManager({
-      config,
-      logger,
-      clientVersion: version,
-    });
     const models = await manager.listModels();
+    const authenticated = await manager.checkAccount();
+    checks.push({
+      name: "codex_auth",
+      status: authenticated ? "ok" : "error",
+      detail: authenticated
+        ? "Codex authentication is available or the configured provider does not require it."
+        : "Codex requires authentication. Run codex login.",
+    });
     const curated = new Set(MODEL_ROUTING.map((entry) => entry.id));
     const present = new Set(models.models.map((model) => model.id));
     const missing = [...curated].filter((id) => !present.has(id));
@@ -116,7 +122,7 @@ export async function runDoctor(config: NerdConfig, version: string): Promise<Do
       name: "model_routing",
       status: missing.length ? "warn" : "ok",
       detail: missing.length
-        ? `Curated model ids missing from the live catalog: ${missing.join(", ")}. list_models will report routing_stale.`
+        ? `Curated model IDs missing from the live catalog: ${missing.join(", ")}. Pass a supported exact ID when spawning.`
         : `Curated routing ids present: ${[...curated].join(", ")}`,
     });
   } catch (error) {
@@ -131,17 +137,15 @@ export async function runDoctor(config: NerdConfig, version: string): Promise<Do
     });
   }
 
-  if (manager) {
-    const workspace = await manager.doctorWorkspace();
-    checks.push({
-      name: "workspace",
-      status: workspace.workspace ? (workspace.gitRoot ? "ok" : "warn") : "error",
-      detail: workspace.workspace
-        ? `${workspace.workspace}${workspace.gitRoot ? ` (git: ${workspace.gitRoot})` : " (not a git repository)"}${workspace.warnings.length ? ` — ${workspace.warnings.join("; ")}` : ""}`
-        : workspace.warnings.join("; ") || "No workspace could be resolved",
-    });
-    await manager.shutdown().catch(() => undefined);
-  }
+  const workspace = await manager.doctorWorkspace();
+  checks.push({
+    name: "workspace",
+    status: workspace.workspace ? (workspace.gitRoot ? "ok" : "warn") : "error",
+    detail: workspace.workspace
+      ? `${workspace.workspace}${workspace.gitRoot ? ` (git: ${workspace.gitRoot})` : " (not a git repository)"}${workspace.warnings.length ? ` — ${workspace.warnings.join("; ")}` : ""}`
+      : workspace.warnings.join("; ") || "No workspace could be resolved",
+  });
+  await subagents.shutdown().catch(() => undefined);
 
   return {
     ok: checks.every((check) => check.status !== "error"),

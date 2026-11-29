@@ -3,7 +3,7 @@ import type { ThreadItem } from "../protocol";
 export type SessionStatus = "idle" | "active" | "systemError" | "notLoaded" | "closed";
 export type ApprovalMode = "auto_review" | "never";
 export type WaitState = "completed" | "failed" | "interrupted" | "running" | "cancelled";
-export type TaskMode = "auto" | "steer";
+export type TaskMode = "auto" | "new" | "steer";
 export type ChangeScope = "turn" | "session";
 
 export interface UsageBreakdown {
@@ -56,6 +56,7 @@ export interface TurnSnapshot {
   evidence: CommandEvidence[];
   structured?: unknown;
   structured_error?: string;
+  incomplete?: boolean;
 }
 
 export interface WaitResult extends TurnSnapshot {
@@ -166,6 +167,7 @@ export interface StartSessionOptions {
 
 export interface SendTaskOptions {
   task: string;
+  access?: "read-only" | "workspace-write";
   acceptanceCriteria?: string[];
   constraints?: string[];
   outputSchema?: unknown;
