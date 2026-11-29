@@ -95,8 +95,8 @@ The generated protocol types are vendored from `codex-cli 0.172.0` under `packag
 
 ## Safety boundaries
 
-- Workspace resolution: explicit arg → MCP `roots/list` → `CLAUDE_PROJECT_DIR` → `CODEX_NERD_WORKSPACE` → process cwd. Allowed roots include the MCP roots plus `CODEX_NERD_ALLOWED_ROOTS`.
-- Symlinks are resolved before containment checks; `.git` metadata, `/`, and the home directory itself are rejected.
+- Workspace resolution: explicit arg → `CODEX_NERD_WORKSPACE` → MCP `roots/list` → `CLAUDE_PROJECT_DIR` → process cwd. There is no allowlist of roots; see [decisions/0005-no-allowed-roots.md](decisions/0005-no-allowed-roots.md).
+- Symlinks are resolved before checks; `.git` metadata, `/`, and the home directory itself are rejected.
 - Session sandbox defaults to `workspace-write`; approvals default to `on-request` + Codex `auto_review`.
 - `danger-full-access` is gated by `CODEX_NERD_ALLOW_DANGER=1`.
 - Attachment paths must resolve inside the session workspace.

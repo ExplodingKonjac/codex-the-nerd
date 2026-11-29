@@ -15,7 +15,6 @@ Usage:
 Environment:
   CODEX_NERD_CODEX_BIN          Codex executable (default: codex)
   CODEX_NERD_WORKSPACE          Default workspace
-  CODEX_NERD_ALLOWED_ROOTS      Path-delimiter-separated allowed roots (or *)
   CODEX_NERD_DEFAULT_MODEL      Default model id (default: gpt-6.2-sol)
   CODEX_NERD_ALLOW_DANGER=1     Allow danger-full-access sessions
   CODEX_NERD_LOG                error|warn|info|debug (default: warn)

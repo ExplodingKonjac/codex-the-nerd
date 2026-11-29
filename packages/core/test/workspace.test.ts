@@ -20,78 +20,76 @@ afterEach(async () => {
 });
 
 describe("resolveWorkspace", () => {
-  it("accepts a directory inside an allowed root", async () => {
+  it("accepts an existing directory", async () => {
     const root = await makeTemp();
-    const result = await resolveWorkspace({
-      roots: [root],
-      allowedRoots: [root],
-      requireGit: false,
-    });
+    const result = await resolveWorkspace({ roots: [root], requireGit: false });
     expect(result.path).toBe(await fs.realpath(root));
     expect(result.gitRoot).toBeNull();
     expect(result.warnings.join("\n")).toContain("not a git repository");
   });
 
-  it("rejects a workspace outside allowed roots", async () => {
+  it("accepts an explicit directory outside the client roots", async () => {
     const root = await makeTemp();
-    const outside = await makeTemp();
-    await expect(
-      resolveWorkspace({
-        requested: outside,
-        roots: [root],
-        allowedRoots: [root],
-        requireGit: false,
-      }),
-    ).rejects.toThrow(/outside the allowed roots/);
+    const explicit = await makeTemp("codex-nerd-explicit-");
+    const result = await resolveWorkspace({
+      requested: explicit,
+      roots: [root],
+      requireGit: false,
+    });
+    expect(result.path).toBe(await fs.realpath(explicit));
   });
 
-  it("rejects a symlink that escapes the allowed root", async () => {
+  it("resolves a relative request against the first root", async () => {
     const root = await makeTemp();
-    const outside = await makeTemp();
+    const child = path.join(root, "child");
+    await fs.mkdir(child);
+    const result = await resolveWorkspace({ requested: "child", roots: [root], requireGit: false });
+    expect(result.path).toBe(await fs.realpath(child));
+  });
+
+  it("resolves symlinks and warns", async () => {
+    const root = await makeTemp();
+    const target = await makeTemp("codex-nerd-target-");
     const link = path.join(root, "link");
-    await fs.symlink(outside, link, "dir");
-    await expect(
-      resolveWorkspace({ requested: link, roots: [root], allowedRoots: [root], requireGit: false }),
-    ).rejects.toThrow(/outside the allowed roots/);
+    await fs.symlink(target, link, "dir");
+    const result = await resolveWorkspace({ requested: link, roots: [root], requireGit: false });
+    expect(result.path).toBe(await fs.realpath(target));
+    expect(result.warnings.join("\n")).toContain("symlink");
   });
 
   it("requires git when configured", async () => {
     const root = await makeTemp();
-    await expect(
-      resolveWorkspace({ roots: [root], allowedRoots: [root], requireGit: true }),
-    ).rejects.toThrow(/not inside a git repository/);
+    await expect(resolveWorkspace({ roots: [root], requireGit: true })).rejects.toThrow(
+      /not inside a git repository/,
+    );
   });
 
   it("rejects the home directory and the filesystem root", async () => {
     const root = await makeTemp();
     await expect(
-      resolveWorkspace({
-        requested: os.homedir(),
-        roots: [root],
-        allowedRoots: ["*"],
-        requireGit: false,
-      }),
+      resolveWorkspace({ requested: os.homedir(), roots: [root], requireGit: false }),
     ).rejects.toThrow(/home directory/);
     await expect(
-      resolveWorkspace({ requested: "/", roots: [root], allowedRoots: ["*"], requireGit: false }),
+      resolveWorkspace({ requested: "/", roots: [root], requireGit: false }),
     ).rejects.toThrow(/filesystem root/);
   });
 
   it("rejects missing directories and non-directories", async () => {
     const root = await makeTemp();
     await expect(
-      resolveWorkspace({
-        requested: path.join(root, "missing"),
-        roots: [root],
-        allowedRoots: [root],
-        requireGit: false,
-      }),
+      resolveWorkspace({ requested: path.join(root, "missing"), roots: [root], requireGit: false }),
     ).rejects.toThrow(/does not exist/);
 
     const file = path.join(root, "file.txt");
     await fs.writeFile(file, "x");
     await expect(
-      resolveWorkspace({ requested: file, roots: [root], allowedRoots: [root], requireGit: false }),
+      resolveWorkspace({ requested: file, roots: [root], requireGit: false }),
     ).rejects.toThrow(/not a directory/);
+  });
+
+  it("requires either a request or a root", async () => {
+    await expect(resolveWorkspace({ roots: [], requireGit: false })).rejects.toThrow(
+      /No workspace was provided/,
+    );
   });
 });

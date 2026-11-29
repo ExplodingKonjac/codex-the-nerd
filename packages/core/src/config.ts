@@ -11,7 +11,6 @@ export interface NerdConfig {
   /** Passed through to the child; `CODEX_HOME` is inherited by default. */
   codexHome?: string;
   defaultModel: string;
-  allowedRoots: string[];
   requireGit: boolean;
   maxSessions: number;
   waitDefaultSeconds: number;
@@ -67,28 +66,7 @@ function defaultStateDir(env: NodeJS.ProcessEnv): string {
   return path.join(os.homedir(), ".local", "state", "codex-the-nerd");
 }
 
-function defaultRoots(env: NodeJS.ProcessEnv, cwd: string): string[] {
-  const candidates = [
-    readString(env, "CODEX_NERD_WORKSPACE"),
-    readString(env, "CLAUDE_PROJECT_DIR"),
-    cwd,
-  ].filter((value): value is string => Boolean(value));
-  return [...new Set(candidates.map((value) => path.resolve(value)))];
-}
-
-export function loadConfig(
-  env: NodeJS.ProcessEnv = process.env,
-  cwd: string = process.cwd(),
-): NerdConfig {
-  const rawRoots = readString(env, "CODEX_NERD_ALLOWED_ROOTS");
-  const allowedRoots = rawRoots
-    ? rawRoots
-        .split(path.delimiter)
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-        .map((entry) => (entry === "*" ? entry : path.resolve(entry)))
-    : defaultRoots(env, cwd);
-
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): NerdConfig {
   const logLevelRaw = readString(env, "CODEX_NERD_LOG")?.toLowerCase();
   const logLevel: LogLevel = ["error", "warn", "info", "debug"].includes(logLevelRaw ?? "")
     ? (logLevelRaw as LogLevel)
@@ -117,7 +95,6 @@ export function loadConfig(
     codexArgs: ["app-server", "--listen", "stdio://"],
     ...(readString(env, "CODEX_HOME") ? { codexHome: readString(env, "CODEX_HOME") } : {}),
     defaultModel: readString(env, "CODEX_NERD_DEFAULT_MODEL") ?? DEFAULT_MODEL_ID,
-    allowedRoots,
     requireGit: readBool(env, "CODEX_NERD_REQUIRE_GIT", true),
     maxSessions: readInt(env, "CODEX_NERD_MAX_SESSIONS", DEFAULTS.maxSessions, 1, 32),
     waitDefaultSeconds,

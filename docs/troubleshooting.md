@@ -30,13 +30,9 @@ directory, the app-server handshake, the model catalog, and the workspace.
 
 ## `workspace_not_allowed`
 
-- The resolved workspace is outside the allowed roots. Add it to
-  `CODEX_NERD_ALLOWED_ROOTS` (path-delimiter-separated) or pass an explicit
-  `workspace` inside an allowed root.
-- The server refuses `/`, the home directory itself, and `.git` paths.
+- The server refuses `/`, the home directory itself, and `.git` paths as
+  workspaces; point the session at a project subdirectory.
 - Symlinks are resolved before the check; point at the real project directory.
-- MCP `roots/list` is used when available; pass `workspace` explicitly if the
-  host does not expose roots.
 
 ## `workspace_not_git`
 

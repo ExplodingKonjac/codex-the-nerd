@@ -15,18 +15,14 @@ async function makeWorkspace(): Promise<string> {
   return dir;
 }
 
-function makeConfig(workspace: string, overrides: Partial<NerdConfig> = {}): NerdConfig {
+function makeConfig(overrides: Partial<NerdConfig> = {}): NerdConfig {
   return {
-    ...loadConfig(
-      {
-        CODEX_NERD_ALLOWED_ROOTS: workspace,
-        CODEX_NERD_REQUIRE_GIT: "0",
-        CODEX_NERD_WAIT_DEFAULT_SECONDS: "1",
-        CODEX_NERD_WAIT_MAX_SECONDS: "5",
-        CODEX_NERD_MAX_SESSIONS: "4",
-      },
-      workspace,
-    ),
+    ...loadConfig({
+      CODEX_NERD_REQUIRE_GIT: "0",
+      CODEX_NERD_WAIT_DEFAULT_SECONDS: "1",
+      CODEX_NERD_WAIT_MAX_SECONDS: "5",
+      CODEX_NERD_MAX_SESSIONS: "4",
+    }),
     maxSessions: 4,
     waitDefaultSeconds: 1,
     waitMaxSeconds: 5,
@@ -34,13 +30,9 @@ function makeConfig(workspace: string, overrides: Partial<NerdConfig> = {}): Ner
   };
 }
 
-function makeManager(
-  workspace: string,
-  fake: FakeCodexClient,
-  overrides: Partial<NerdConfig> = {},
-): SessionManager {
+function makeManager(fake: FakeCodexClient, overrides: Partial<NerdConfig> = {}): SessionManager {
   return new SessionManager({
-    config: makeConfig(workspace, overrides),
+    config: makeConfig(overrides),
     logger: silentLogger,
     clientVersion: "0.1.0-test",
     client: fake as unknown as CodexClient,
@@ -58,7 +50,7 @@ describe("SessionManager", () => {
   it("starts a session with model routing and auto-review", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
 
     const session = await manager.startSession({ workspace, title: "Fix the bug" });
 
@@ -87,7 +79,7 @@ describe("SessionManager", () => {
   it("applies a session default reasoning effort to turns", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace, reasoningEffort: "low" });
     expect(session.reasoning_effort).toBe("low");
     await manager.sendTask(session.session_id, { task: "work" });
@@ -100,7 +92,7 @@ describe("SessionManager", () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
     fake.failAutoReview = true;
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
 
     const session = await manager.startSession({ workspace });
     expect(session.approvals).toBe("never");
@@ -114,7 +106,7 @@ describe("SessionManager", () => {
   it("starts a turn, waits for completion, and extracts report, evidence, and changes", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
 
     const session = await manager.startSession({ workspace });
     const sent = await manager.sendTask(session.session_id, {
@@ -153,7 +145,7 @@ describe("SessionManager", () => {
   it("returns running on wait timeout, then completes on a later wait", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
     const sent = await manager.sendTask(session.session_id, { task: "slow task" });
 
@@ -170,7 +162,7 @@ describe("SessionManager", () => {
   it("returns cancelled without interrupting when the wait is aborted", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
     await manager.sendTask(session.session_id, { task: "slow task" });
 
@@ -189,7 +181,7 @@ describe("SessionManager", () => {
   it("parses structured output when an output schema is provided", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
     const sent = await manager.sendTask(session.session_id, {
       task: "return JSON",
@@ -206,7 +198,7 @@ describe("SessionManager", () => {
   it("steers an active turn and interrupts explicitly", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
     const sent = await manager.sendTask(session.session_id, { task: "first" });
 
@@ -227,7 +219,7 @@ describe("SessionManager", () => {
   it("releases waiters when the app-server crashes", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
     await manager.sendTask(session.session_id, { task: "long task" });
 
@@ -242,7 +234,7 @@ describe("SessionManager", () => {
   it("declines approval requests and records them on the session", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
 
     const response = await fake.emitRequest({
@@ -265,7 +257,7 @@ describe("SessionManager", () => {
   it("rejects attachments outside the workspace and accepts files inside it", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
 
     await expect(
@@ -285,7 +277,7 @@ describe("SessionManager", () => {
   it("enforces the session limit", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake, { maxSessions: 1 });
+    const manager = makeManager(fake, { maxSessions: 1 });
     await manager.startSession({ workspace });
     await expect(manager.startSession({ workspace })).rejects.toThrow(/Session limit/);
     await manager.shutdown();
@@ -294,7 +286,7 @@ describe("SessionManager", () => {
   it("lists, forks, transcripts, and closes sessions", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace, title: "original" });
     const sent = await manager.sendTask(session.session_id, { task: "work" });
     fake.completeTurn(session.session_id, sent.turn_id, { text: "done" });
@@ -318,7 +310,7 @@ describe("SessionManager", () => {
   it("starts a native review turn and deletes with confirmation", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const session = await manager.startSession({ workspace });
 
     const review = await manager.review(session.session_id, {
@@ -334,13 +326,12 @@ describe("SessionManager", () => {
   });
 
   it("reports routing_stale when a curated model disappears", async () => {
-    const workspace = await makeWorkspace();
     const fake = new FakeCodexClient({
       models: [
         { id: "gpt-6.2-sol", displayName: "GPT-6.2-Sol", description: "default", isDefault: true },
       ],
     });
-    const manager = makeManager(workspace, fake);
+    const manager = makeManager(fake);
     const result = await manager.listModels();
     expect(result.routing_stale).toBe(true);
     expect(result.models.find((model) => model.id === "gpt-6.2-sol")?.routing?.alias).toBe("sol");

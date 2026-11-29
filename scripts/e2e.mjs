@@ -56,7 +56,6 @@ const transport = new StdioClientTransport({
   env: {
     ...process.env,
     CODEX_NERD_LOG: "error",
-    CODEX_NERD_ALLOWED_ROOTS: workspace,
     CODEX_NERD_REQUIRE_GIT: "1",
     ...(e2eSandbox === "danger-full-access" ? { CODEX_NERD_ALLOW_DANGER: "1" } : {}),
   },

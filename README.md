@@ -125,7 +125,8 @@ Five prompts (`implement_task`, `review_code`, `debug_failure`, `verify_changes`
 - Default approvals are Codex `on-request` routed to `auto_review`; escalation requests are risk-reviewed by Codex.
 - There is no interactive approval bridge: any approval request that reaches the server is declined and surfaced in `get_session` / `wait_for_turn` warnings.
 - `danger-full-access` requires `CODEX_NERD_ALLOW_DANGER=1`.
-- Workspaces must be inside allowed roots (MCP roots, `CODEX_NERD_ALLOWED_ROOTS`, or the process workspace).
+- A workspace must exist, be a directory, and not be `/`, the home directory itself, or a `.git` path; symlinks are resolved.
+- The Codex sandbox confines writes to the session workspace.
 - Deleting a session requires `confirm: true`.
 
 See [docs/security.md](docs/security.md) for the full model.

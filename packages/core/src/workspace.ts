@@ -8,8 +8,6 @@ export interface ResolveWorkspaceOptions {
   requested?: string;
   /** Candidate roots from the MCP client (`roots/list`), env, or cwd. */
   roots: string[];
-  /** Roots the server is allowed to operate under. `["*"]` disables the check. */
-  allowedRoots: string[];
   requireGit: boolean;
 }
 
@@ -17,13 +15,6 @@ export interface ResolvedWorkspace {
   path: string;
   gitRoot: string | null;
   warnings: string[];
-}
-
-function isInside(parent: string, candidate: string): boolean {
-  return (
-    candidate === parent ||
-    candidate.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
-  );
 }
 
 function hasGitSegment(candidate: string): boolean {
@@ -111,22 +102,6 @@ export async function resolveWorkspace(
   }
   if (resolved !== path.resolve(candidate)) {
     warnings.push(`Workspace symlink resolved to ${resolved}.`);
-  }
-
-  if (!options.allowedRoots.includes("*")) {
-    const allowed = await Promise.all(
-      options.allowedRoots.map(async (root) => realpathIfExists(path.resolve(root))),
-    );
-    const isAllowed = allowed.some((root) => isInside(root, resolved));
-    if (!isAllowed) {
-      throw new NerdError(
-        "workspace_not_allowed",
-        `Workspace ${resolved} is outside the allowed roots.`,
-        {
-          hint: `Allowed roots: ${allowed.join(", ")}. Set CODEX_NERD_ALLOWED_ROOTS to add one.`,
-        },
-      );
-    }
   }
 
   const gitRoot = await findGitRoot(resolved);

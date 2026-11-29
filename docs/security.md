@@ -17,21 +17,24 @@
 The server does not expose a network listener in v1 and does not accept remote
 connections.
 
-## Workspace containment
+## Workspace validation
 
-Resolution order: explicit `workspace` → MCP `roots/list` → `CLAUDE_PROJECT_DIR`
-→ `CODEX_NERD_WORKSPACE` → process cwd.
+Resolution order: explicit `workspace` → `CODEX_NERD_WORKSPACE` → MCP
+`roots/list` → `CLAUDE_PROJECT_DIR` → process cwd.
 
 Before a session starts:
 
 - the path must exist and be a directory;
-- symlinks are resolved, and the resolved path must stay inside an allowed root;
-- `/`, the home directory itself, `.git` paths, and paths outside every allowed
-  root are rejected;
-- allowed roots are the MCP roots plus `CODEX_NERD_ALLOWED_ROOTS`;
-  `CODEX_NERD_ALLOWED_ROOTS=*` disables the check (not recommended);
+- symlinks are resolved;
+- `/`, the home directory itself, and `.git` paths are rejected;
 - a git worktree is required by default; `CODEX_NERD_REQUIRE_GIT=0` relaxes this
   with a warning.
+
+There is no allowlist of roots: an explicit `workspace` may point at any
+directory the MCP server can read. The containment boundary is the Codex
+sandbox, which defaults to `workspace-write` and confines writes to the session
+workspace. If a caller must be prevented from choosing a directory, run the MCP
+server in a container or under an account that cannot read that directory.
 
 Image attachments are resolved with `realpath` and must be regular files inside
 the session workspace.

@@ -167,7 +167,6 @@ export class SessionManager {
     const workspace = await resolveWorkspace({
       ...(options.workspace ? { requested: options.workspace } : {}),
       roots,
-      allowedRoots: this.effectiveAllowedRoots(roots),
       requireGit: this.config.requireGit,
     });
 
@@ -326,7 +325,6 @@ export class SessionManager {
       const workspace = await resolveWorkspace({
         ...(options.workspace ? { requested: options.workspace } : { roots }),
         roots,
-        allowedRoots: this.effectiveAllowedRoots(roots),
         requireGit: false,
       });
       cwd = workspace.path;
@@ -846,7 +844,6 @@ export class SessionManager {
     try {
       const resolved = await resolveWorkspace({
         roots: await this.workspaceRoots(),
-        allowedRoots: this.effectiveAllowedRoots(await this.workspaceRoots()),
         requireGit: this.config.requireGit,
       });
       return { workspace: resolved.path, gitRoot: resolved.gitRoot, warnings: resolved.warnings };
@@ -1398,13 +1395,10 @@ export class SessionManager {
     }
   }
 
-  private effectiveAllowedRoots(roots: string[]): string[] {
-    if (this.config.allowedRoots.includes("*")) return ["*"];
-    return [...new Set([...this.config.allowedRoots, ...roots])];
-  }
-
   private async workspaceRoots(): Promise<string[]> {
     const roots: string[] = [];
+    // Order matters: resolveWorkspace uses the first root for relative requests.
+    if (this.config.workspace) roots.push(this.config.workspace);
     if (this.getRoots) {
       try {
         roots.push(...(await this.getRoots()));
@@ -1412,8 +1406,8 @@ export class SessionManager {
         // roots are optional
       }
     }
-    if (this.config.workspace) roots.push(this.config.workspace);
-    roots.push(...this.config.allowedRoots.filter((root) => root !== "*"));
+    const projectDir = process.env.CLAUDE_PROJECT_DIR?.trim();
+    if (projectDir) roots.push(projectDir);
     roots.push(process.cwd());
     return [...new Set(roots.filter((root) => Boolean(root) && !isPluginRoot(root)))];
   }

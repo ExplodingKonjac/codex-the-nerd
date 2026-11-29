@@ -1,18 +1,13 @@
-import path from "node:path";
 import { loadConfig, NerdError, silentLogger } from "@codex-the-nerd/core";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNerdServer } from "../src/server";
 
-const config = loadConfig(
-  {
-    CODEX_NERD_ALLOWED_ROOTS: path.resolve(__dirname, "../.."),
-    CODEX_NERD_REQUIRE_GIT: "0",
-    CODEX_NERD_LOG: "error",
-  },
-  path.resolve(__dirname, "../.."),
-);
+const config = loadConfig({
+  CODEX_NERD_REQUIRE_GIT: "0",
+  CODEX_NERD_LOG: "error",
+});
 
 const manager = {
   async getSession() {

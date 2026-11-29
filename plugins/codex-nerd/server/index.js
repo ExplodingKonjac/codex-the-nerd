@@ -7800,17 +7800,7 @@ function defaultStateDir(env) {
   if (xdg) return path.join(xdg, "codex-the-nerd");
   return path.join(os.homedir(), ".local", "state", "codex-the-nerd");
 }
-function defaultRoots(env, cwd) {
-  const candidates = [
-    readString(env, "CODEX_NERD_WORKSPACE"),
-    readString(env, "CLAUDE_PROJECT_DIR"),
-    cwd
-  ].filter((value) => Boolean(value));
-  return [...new Set(candidates.map((value) => path.resolve(value)))];
-}
-function loadConfig(env = process.env, cwd = process.cwd()) {
-  const rawRoots = readString(env, "CODEX_NERD_ALLOWED_ROOTS");
-  const allowedRoots = rawRoots ? rawRoots.split(path.delimiter).map((entry) => entry.trim()).filter(Boolean).map((entry) => entry === "*" ? entry : path.resolve(entry)) : defaultRoots(env, cwd);
+function loadConfig(env = process.env) {
   const logLevelRaw = readString(env, "CODEX_NERD_LOG")?.toLowerCase();
   const logLevel = ["error", "warn", "info", "debug"].includes(logLevelRaw ?? "") ? logLevelRaw : "warn";
   const waitDefaultSeconds = readInt(
@@ -7834,7 +7824,6 @@ function loadConfig(env = process.env, cwd = process.cwd()) {
     codexArgs: ["app-server", "--listen", "stdio://"],
     ...readString(env, "CODEX_HOME") ? { codexHome: readString(env, "CODEX_HOME") } : {},
     defaultModel: readString(env, "CODEX_NERD_DEFAULT_MODEL") ?? DEFAULT_MODEL_ID,
-    allowedRoots,
     requireGit: readBool(env, "CODEX_NERD_REQUIRE_GIT", true),
     maxSessions: readInt(env, "CODEX_NERD_MAX_SESSIONS", DEFAULTS.maxSessions, 1, 32),
     waitDefaultSeconds,
@@ -8203,9 +8192,6 @@ import path4 from "path";
 import fs from "fs/promises";
 import os2 from "os";
 import path3 from "path";
-function isInside(parent, candidate) {
-  return candidate === parent || candidate.startsWith(parent.endsWith(path3.sep) ? parent : parent + path3.sep);
-}
 function hasGitSegment(candidate) {
   return candidate.split(path3.sep).includes(".git");
 }
@@ -8277,21 +8263,6 @@ async function resolveWorkspace(options) {
   }
   if (resolved !== path3.resolve(candidate)) {
     warnings.push(`Workspace symlink resolved to ${resolved}.`);
-  }
-  if (!options.allowedRoots.includes("*")) {
-    const allowed = await Promise.all(
-      options.allowedRoots.map(async (root) => realpathIfExists(path3.resolve(root)))
-    );
-    const isAllowed = allowed.some((root) => isInside(root, resolved));
-    if (!isAllowed) {
-      throw new NerdError(
-        "workspace_not_allowed",
-        `Workspace ${resolved} is outside the allowed roots.`,
-        {
-          hint: `Allowed roots: ${allowed.join(", ")}. Set CODEX_NERD_ALLOWED_ROOTS to add one.`
-        }
-      );
-    }
   }
   const gitRoot = await findGitRoot(resolved);
   if (!gitRoot) {
@@ -8372,7 +8343,6 @@ var SessionManager = class {
     const workspace = await resolveWorkspace({
       ...options.workspace ? { requested: options.workspace } : {},
       roots,
-      allowedRoots: this.effectiveAllowedRoots(roots),
       requireGit: this.config.requireGit
     });
     const sandbox = options.sandbox ?? "workspace-write";
@@ -8501,7 +8471,6 @@ var SessionManager = class {
       const workspace = await resolveWorkspace({
         ...options.workspace ? { requested: options.workspace } : { roots },
         roots,
-        allowedRoots: this.effectiveAllowedRoots(roots),
         requireGit: false
       });
       cwd = workspace.path;
@@ -8933,7 +8902,6 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     try {
       const resolved = await resolveWorkspace({
         roots: await this.workspaceRoots(),
-        allowedRoots: this.effectiveAllowedRoots(await this.workspaceRoots()),
         requireGit: this.config.requireGit
       });
       return { workspace: resolved.path, gitRoot: resolved.gitRoot, warnings: resolved.warnings };
@@ -9440,20 +9408,17 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
       throw error2;
     }
   }
-  effectiveAllowedRoots(roots) {
-    if (this.config.allowedRoots.includes("*")) return ["*"];
-    return [.../* @__PURE__ */ new Set([...this.config.allowedRoots, ...roots])];
-  }
   async workspaceRoots() {
     const roots = [];
+    if (this.config.workspace) roots.push(this.config.workspace);
     if (this.getRoots) {
       try {
         roots.push(...await this.getRoots());
       } catch {
       }
     }
-    if (this.config.workspace) roots.push(this.config.workspace);
-    roots.push(...this.config.allowedRoots.filter((root) => root !== "*"));
+    const projectDir = process.env.CLAUDE_PROJECT_DIR?.trim();
+    if (projectDir) roots.push(projectDir);
     roots.push(process.cwd());
     return [...new Set(roots.filter((root) => Boolean(root) && !isPluginRoot(root)))];
   }
@@ -24769,7 +24734,6 @@ Usage:
 Environment:
   CODEX_NERD_CODEX_BIN          Codex executable (default: codex)
   CODEX_NERD_WORKSPACE          Default workspace
-  CODEX_NERD_ALLOWED_ROOTS      Path-delimiter-separated allowed roots (or *)
   CODEX_NERD_DEFAULT_MODEL      Default model id (default: gpt-6.2-sol)
   CODEX_NERD_ALLOW_DANGER=1     Allow danger-full-access sessions
   CODEX_NERD_LOG                error|warn|info|debug (default: warn)
