@@ -24686,7 +24686,7 @@ ${MODEL_ROUTING_BLOCK}`,
 }
 
 // packages/mcp-server/src/version.ts
-var VERSION = "0.2.0";
+var VERSION = "0.3.0";
 
 // packages/mcp-server/src/server.ts
 function rootsFromUris(uris) {
