@@ -88,10 +88,9 @@ items. The server does not claim tests passed; it reports what Codex executed.
 
 ## Limits and cleanup
 
-- `CODEX_NERD_MAX_SESSIONS` (default 4) caps loaded sessions per MCP process.
 - One active turn per session; concurrent sessions are allowed.
 - `CODEX_NERD_MAX_TURN_MINUTES` optionally interrupts a turn that runs too long.
-- In-memory maps are bounded (recent turns, event ring buffer); Codex's on-disk
+- Recent turns and the event ring buffer are bounded; Codex's on-disk
   threads are the source of truth.
 - On SIGINT/SIGTERM/stdin close, active turns are interrupted best-effort and
   the app-server child is closed. Threads remain resumable.

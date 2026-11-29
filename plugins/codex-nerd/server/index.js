@@ -7772,7 +7772,6 @@ Pass \`model\` as an exact id or alias astra/sol/terra.`;
 var DEFAULTS = {
   waitDefaultSeconds: 60,
   waitMaxSeconds: 300,
-  maxSessions: 4,
   requestTimeoutMs: 3e4
 };
 function readString(env, key) {
@@ -7825,7 +7824,6 @@ function loadConfig(env = process.env) {
     ...readString(env, "CODEX_HOME") ? { codexHome: readString(env, "CODEX_HOME") } : {},
     defaultModel: readString(env, "CODEX_NERD_DEFAULT_MODEL") ?? DEFAULT_MODEL_ID,
     requireGit: readBool(env, "CODEX_NERD_REQUIRE_GIT", true),
-    maxSessions: readInt(env, "CODEX_NERD_MAX_SESSIONS", DEFAULTS.maxSessions, 1, 32),
     waitDefaultSeconds,
     waitMaxSeconds,
     maxTurnMinutes: maxTurnMinutes > 0 ? maxTurnMinutes : null,
@@ -8334,11 +8332,6 @@ var SessionManager = class {
     });
   }
   async startSession(options = {}) {
-    if (this.sessions.size >= this.config.maxSessions) {
-      throw new NerdError("session_limit", `Session limit reached (${this.config.maxSessions}).`, {
-        hint: "Close an existing session with close_session, or raise CODEX_NERD_MAX_SESSIONS."
-      });
-    }
     const roots = await this.workspaceRoots();
     const workspace = await resolveWorkspace({
       ...options.workspace ? { requested: options.workspace } : {},
@@ -8469,7 +8462,7 @@ var SessionManager = class {
     let cwd;
     try {
       const workspace = await resolveWorkspace({
-        ...options.workspace ? { requested: options.workspace } : { roots },
+        ...options.workspace ? { requested: options.workspace } : {},
         roots,
         requireGit: false
       });
@@ -8477,27 +8470,40 @@ var SessionManager = class {
     } catch (error2) {
       if (options.workspace) throw error2;
     }
-    const collect = async (archived) => {
-      const response = await this.client.listThreads({
-        ...cwd ? { cwd } : {},
-        sourceKinds: ["appServer"],
-        archived,
-        limit,
-        sortKey: "updated_at",
-        sortDirection: "desc"
-      });
-      return response;
+    const collect = async (archived, appServerOnly) => {
+      const threads = [];
+      let cursor = null;
+      do {
+        const page = await this.client.listThreads({
+          ...cwd ? { cwd } : {},
+          ...cursor ? { cursor } : {},
+          ...appServerOnly ? { sourceKinds: ["appServer"] } : {},
+          modelProviders: [],
+          archived,
+          limit: limit - threads.length,
+          sortKey: "updated_at",
+          sortDirection: "desc"
+        });
+        for (const thread of page.data) {
+          if (!options.managedOnly || thread.threadSource === THREAD_SOURCE) threads.push(thread);
+        }
+        if (page.nextCursor === cursor) break;
+        cursor = page.nextCursor;
+      } while (cursor && threads.length < limit);
+      return { threads, nextCursor: cursor };
     };
-    const pages = [await collect(false)];
-    if (options.includeArchived) pages.push(await collect(true));
+    const pages = await Promise.all([
+      collect(false, true),
+      collect(false, false),
+      ...options.includeArchived ? [collect(true, true), collect(true, false)] : []
+    ]);
     const seen = /* @__PURE__ */ new Set();
     const sessions = [];
     for (const page of pages) {
-      for (const thread of page.data) {
+      for (const thread of page.threads) {
         if (seen.has(thread.id)) continue;
         seen.add(thread.id);
         const managed = thread.threadSource === THREAD_SOURCE;
-        if (options.managedOnly && !managed) continue;
         const routing = routingForModelId(thread.model ?? "");
         sessions.push({
           session_id: thread.id,
@@ -8521,7 +8527,7 @@ var SessionManager = class {
     sessions.sort((left, right) => right.updated_at.localeCompare(left.updated_at));
     return {
       sessions: sessions.slice(0, limit),
-      next_cursor: pages[0]?.nextCursor ?? null
+      next_cursor: pages.find((page) => page.nextCursor)?.nextCursor ?? null
     };
   }
   async sendTask(threadId, options) {
@@ -8938,9 +8944,6 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     if (existing) return existing;
     if (!threadId?.trim()) {
       throw new NerdError("invalid_input", "session_id is required.");
-    }
-    if (this.sessions.size >= this.config.maxSessions) {
-      throw new NerdError("session_limit", `Session limit reached (${this.config.maxSessions}).`);
     }
     let thread;
     let modelId;
@@ -24426,7 +24429,7 @@ The wait is capped at ${config2.waitMaxSeconds}s (default ${config2.waitDefaultS
     "list_sessions",
     {
       title: "List Codex sessions",
-      description: "List Codex app-server sessions, newest first. Useful to find an existing session to resume. managed_only restricts the result to sessions created by codex-the-nerd.",
+      description: "List Codex sessions for the workspace, newest first. Useful to find an existing session to resume. managed_only restricts the result to sessions created by codex-the-nerd.",
       inputSchema: {
         workspace: WORKSPACE_FIELD,
         managed_only: external_exports.boolean().default(false),

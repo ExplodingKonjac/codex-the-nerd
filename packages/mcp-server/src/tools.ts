@@ -305,7 +305,7 @@ The wait is capped at ${config.waitMaxSeconds}s (default ${config.waitDefaultSec
     {
       title: "List Codex sessions",
       description:
-        "List Codex app-server sessions, newest first. Useful to find an existing session to resume. managed_only restricts the result to sessions created by codex-the-nerd.",
+        "List Codex sessions for the workspace, newest first. Useful to find an existing session to resume. managed_only restricts the result to sessions created by codex-the-nerd.",
       inputSchema: {
         workspace: WORKSPACE_FIELD,
         managed_only: z.boolean().default(false),

@@ -12,7 +12,6 @@ export interface NerdConfig {
   codexHome?: string;
   defaultModel: string;
   requireGit: boolean;
-  maxSessions: number;
   waitDefaultSeconds: number;
   waitMaxSeconds: number;
   maxTurnMinutes: number | null;
@@ -27,7 +26,6 @@ export interface NerdConfig {
 export const DEFAULTS = {
   waitDefaultSeconds: 60,
   waitMaxSeconds: 300,
-  maxSessions: 4,
   requestTimeoutMs: 30_000,
 } as const;
 
@@ -96,7 +94,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NerdConfig {
     ...(readString(env, "CODEX_HOME") ? { codexHome: readString(env, "CODEX_HOME") } : {}),
     defaultModel: readString(env, "CODEX_NERD_DEFAULT_MODEL") ?? DEFAULT_MODEL_ID,
     requireGit: readBool(env, "CODEX_NERD_REQUIRE_GIT", true),
-    maxSessions: readInt(env, "CODEX_NERD_MAX_SESSIONS", DEFAULTS.maxSessions, 1, 32),
     waitDefaultSeconds,
     waitMaxSeconds,
     maxTurnMinutes: maxTurnMinutes > 0 ? maxTurnMinutes : null,

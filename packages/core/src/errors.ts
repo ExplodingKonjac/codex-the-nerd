@@ -4,7 +4,6 @@ export type NerdErrorCode =
   | "workspace_not_found"
   | "workspace_not_git"
   | "session_not_found"
-  | "session_limit"
   | "turn_conflict"
   | "turn_not_found"
   | "codex_not_installed"

@@ -11,6 +11,7 @@ export interface FakeModelOptions {
 export class FakeCodexClient implements CodexClient {
   readonly calls: Array<{ method: string; params: unknown }> = [];
   readonly threads = new Map<string, any>();
+  private readonly archivedThreads = new Set<string>();
   readonly turns = new Map<string, any[]>();
   readonly turnItems = new Map<string, any[]>();
   readonly approvals: any[] = [];
@@ -155,7 +156,10 @@ export class FakeCodexClient implements CodexClient {
   async archiveThread(params: any): Promise<void> {
     this.calls.push({ method: "thread/archive", params });
     const thread = this.threads.get(params.threadId);
-    if (thread) thread.status = { type: "notLoaded" };
+    if (thread) {
+      thread.status = { type: "notLoaded" };
+      this.archivedThreads.add(params.threadId);
+    }
   }
 
   async deleteThread(params: any): Promise<void> {
@@ -174,11 +178,31 @@ export class FakeCodexClient implements CodexClient {
     if (thread) thread.name = params.name;
   }
 
-  async listThreads(params: any): Promise<any> {
+  async listThreads(
+    params: Parameters<CodexClient["listThreads"]>[0],
+  ): ReturnType<CodexClient["listThreads"]> {
     this.calls.push({ method: "thread/list", params });
+    const cwd = typeof params.cwd === "string" ? [params.cwd] : params.cwd;
+    const providers = params.modelProviders ?? ["openai"];
+    const offset = Number(params.cursor ?? 0);
+    const threads = [...this.threads.values()]
+      .filter((thread) => {
+        const selectedSource = params.sourceKinds?.length
+          ? params.sourceKinds.includes(thread.source)
+          : ["cli", "vscode"].includes(thread.source) ||
+            ["atlas", "chatgpt"].includes(thread.source.custom);
+        return (
+          selectedSource &&
+          (!cwd || cwd.includes(thread.cwd)) &&
+          (!providers.length || providers.includes(thread.modelProvider)) &&
+          this.archivedThreads.has(thread.id) === (params.archived ?? false)
+        );
+      })
+      .sort((left, right) => right.updatedAt - left.updatedAt);
+    const end = offset + (params.limit ?? 20);
     return {
-      data: [...this.threads.values()],
-      nextCursor: null,
+      data: threads.slice(offset, end),
+      nextCursor: end < threads.length ? String(end) : null,
       backwardsCursor: null,
     };
   }

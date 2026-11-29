@@ -21,9 +21,7 @@ function makeConfig(overrides: Partial<NerdConfig> = {}): NerdConfig {
       CODEX_NERD_REQUIRE_GIT: "0",
       CODEX_NERD_WAIT_DEFAULT_SECONDS: "1",
       CODEX_NERD_WAIT_MAX_SECONDS: "5",
-      CODEX_NERD_MAX_SESSIONS: "4",
     }),
-    maxSessions: 4,
     waitDefaultSeconds: 1,
     waitMaxSeconds: 5,
     ...overrides,
@@ -274,12 +272,58 @@ describe("SessionManager", () => {
     await manager.shutdown();
   });
 
-  it("enforces the session limit", async () => {
+  it("creates and reattaches sessions beyond the former limit", async () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
-    const manager = makeManager(fake, { maxSessions: 1 });
-    await manager.startSession({ workspace });
-    await expect(manager.startSession({ workspace })).rejects.toThrow(/Session limit/);
+    const manager = makeManager(fake);
+    const { thread: existing } = await fake.startThread({ cwd: workspace });
+    const started = [];
+    for (let index = 0; index < 5; index++) {
+      started.push(await manager.startSession({ workspace }));
+    }
+    expect(new Set(started.map((session) => session.session_id)).size).toBe(5);
+    await expect(manager.getSession(existing.id)).resolves.toMatchObject({
+      session_id: existing.id,
+    });
+    await manager.shutdown();
+  });
+
+  it("lists workspace sessions from interactive and app-server sources across providers", async () => {
+    const workspace = await fs.realpath(await makeWorkspace());
+    const otherWorkspace = await makeWorkspace();
+    const fake = new FakeCodexClient();
+    const manager = makeManager(fake, { workspace });
+    const { thread: archived } = await fake.startThread({ cwd: workspace });
+    archived.updatedAt = 1;
+    await fake.archiveThread({ threadId: archived.id });
+    const { thread: managed } = await fake.startThread({
+      cwd: workspace,
+      threadSource: "codex-the-nerd",
+    });
+    managed.updatedAt = 2;
+    const { thread: unmanaged } = await fake.startThread({ cwd: workspace });
+    unmanaged.updatedAt = 3;
+    const { thread: desktop } = await fake.startThread({ cwd: workspace });
+    desktop.source = { custom: "chatgpt" };
+    desktop.modelProvider = "other";
+    desktop.updatedAt = 4;
+    const { thread: cli } = await fake.startThread({ cwd: workspace });
+    cli.source = "cli";
+    cli.updatedAt = 5;
+    await fake.startThread({ cwd: otherWorkspace, threadSource: "codex-the-nerd" });
+
+    const listIds = async (options?: Parameters<SessionManager["listSessions"]>[0]) =>
+      (await manager.listSessions(options)).sessions.map((session) => session.session_id);
+
+    expect(await listIds()).toEqual([cli.id, desktop.id, unmanaged.id, managed.id]);
+    expect(await listIds({ workspace: ".", includeArchived: true })).toEqual([
+      cli.id,
+      desktop.id,
+      unmanaged.id,
+      managed.id,
+      archived.id,
+    ]);
+    expect(await listIds({ managedOnly: true, limit: 1 })).toEqual([managed.id]);
     await manager.shutdown();
   });
 

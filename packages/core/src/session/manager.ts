@@ -157,12 +157,6 @@ export class SessionManager {
   }
 
   async startSession(options: StartSessionOptions = {}): Promise<SessionSnapshot> {
-    if (this.sessions.size >= this.config.maxSessions) {
-      throw new NerdError("session_limit", `Session limit reached (${this.config.maxSessions}).`, {
-        hint: "Close an existing session with close_session, or raise CODEX_NERD_MAX_SESSIONS.",
-      });
-    }
-
     const roots = await this.workspaceRoots();
     const workspace = await resolveWorkspace({
       ...(options.workspace ? { requested: options.workspace } : {}),
@@ -323,7 +317,7 @@ export class SessionManager {
     let cwd: string | undefined;
     try {
       const workspace = await resolveWorkspace({
-        ...(options.workspace ? { requested: options.workspace } : { roots }),
+        ...(options.workspace ? { requested: options.workspace } : {}),
         roots,
         requireGit: false,
       });
@@ -332,29 +326,44 @@ export class SessionManager {
       if (options.workspace) throw error;
     }
 
-    const collect = async (archived: boolean) => {
-      const response = await this.client.listThreads({
-        ...(cwd ? { cwd } : {}),
-        sourceKinds: ["appServer"],
-        archived,
-        limit,
-        sortKey: "updated_at",
-        sortDirection: "desc",
-      });
-      return response;
+    const collect = async (archived: boolean, appServerOnly: boolean) => {
+      const threads: Thread[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await this.client.listThreads({
+          ...(cwd ? { cwd } : {}),
+          ...(cursor ? { cursor } : {}),
+          ...(appServerOnly ? { sourceKinds: ["appServer" as const] } : {}),
+          modelProviders: [],
+          archived,
+          limit: limit - threads.length,
+          sortKey: "updated_at",
+          sortDirection: "desc",
+        });
+        for (const thread of page.data) {
+          if (!options.managedOnly || thread.threadSource === THREAD_SOURCE) threads.push(thread);
+        }
+        if (page.nextCursor === cursor) break;
+        cursor = page.nextCursor;
+      } while (cursor && threads.length < limit);
+      return { threads, nextCursor: cursor };
     };
 
-    const pages = [await collect(false)];
-    if (options.includeArchived) pages.push(await collect(true));
+    // Codex's default sources include desktop sessions, but exclude app-server
+    // sessions. An explicit source allowlist cannot select both.
+    const pages = await Promise.all([
+      collect(false, true),
+      collect(false, false),
+      ...(options.includeArchived ? [collect(true, true), collect(true, false)] : []),
+    ]);
 
     const seen = new Set<string>();
     const sessions: SessionSummary[] = [];
     for (const page of pages) {
-      for (const thread of page.data) {
+      for (const thread of page.threads) {
         if (seen.has(thread.id)) continue;
         seen.add(thread.id);
         const managed = thread.threadSource === THREAD_SOURCE;
-        if (options.managedOnly && !managed) continue;
         const routing = routingForModelId(thread.model ?? "");
         sessions.push({
           session_id: thread.id,
@@ -378,7 +387,7 @@ export class SessionManager {
     sessions.sort((left, right) => right.updated_at.localeCompare(left.updated_at));
     return {
       sessions: sessions.slice(0, limit),
-      next_cursor: pages[0]?.nextCursor ?? null,
+      next_cursor: pages.find((page) => page.nextCursor)?.nextCursor ?? null,
     };
   }
 
@@ -883,10 +892,6 @@ export class SessionManager {
     if (!threadId?.trim()) {
       throw new NerdError("invalid_input", "session_id is required.");
     }
-    if (this.sessions.size >= this.config.maxSessions) {
-      throw new NerdError("session_limit", `Session limit reached (${this.config.maxSessions}).`);
-    }
-
     let thread: Thread;
     let modelId: string;
     let approvalPolicy: AskForApproval | null = null;

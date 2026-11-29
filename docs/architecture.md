@@ -51,7 +51,8 @@ A **`session_id` is the Codex thread id** (UUIDv7). There is no second session r
 
 - `start_session` calls `thread/start`.
 - Any tool call on an unknown id calls `thread/resume` (or `thread/read`) to reattach.
-- `list_sessions` queries `thread/list` with `cwd` and `sourceKinds: ["appServer"]`.
+- `list_sessions` queries `thread/list` with `cwd` for interactive and app-server
+  sources across all model providers.
 - Sessions created by this server carry `threadSource: "codex-the-nerd"` and `managed: true`.
 - Individual turns are addressed by Codex turn ids.
 

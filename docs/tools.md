@@ -78,9 +78,9 @@ usage, pending approval, warnings, and a summary of the last turn.
 ## `list_sessions`
 
 `workspace?`, `managed_only?`, `include_archived?`, `limit?` (default 20).
-Queries Codex app-server threads, newest first, scoped to the workspace when one
-can be resolved. `managed` marks threads created with `threadSource:
-"codex-the-nerd"`.
+Queries interactive and app-server Codex sessions from all model providers,
+newest first, scoped to the workspace when one can be resolved. `managed` marks
+threads created with `threadSource: "codex-the-nerd"`.
 
 ## `interrupt_turn`
 
@@ -145,7 +145,7 @@ durable path because MCP prompt support varies.
 ## Error codes
 
 `invalid_input`, `workspace_not_allowed`, `workspace_not_found`,
-`workspace_not_git`, `session_not_found`, `session_limit`, `turn_conflict`,
+`workspace_not_git`, `session_not_found`, `turn_conflict`,
 `turn_not_found`, `codex_not_installed`, `codex_unsupported`,
 `codex_not_authenticated`, `codex_crashed`, `codex_rpc_error`, `approval_blocked`,
 `timeout`, `cancelled`, `unsupported`, `internal`.
