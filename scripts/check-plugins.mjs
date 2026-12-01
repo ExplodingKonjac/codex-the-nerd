@@ -94,8 +94,13 @@ if (marketplace) {
 }
 
 const skillsDir = path.join(pluginDir, "skills");
-for (const skill of fs.readdirSync(skillsDir, { withFileTypes: true })) {
-  if (!skill.isDirectory()) continue;
+const skillDirs = fs
+  .readdirSync(skillsDir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory());
+if (skillDirs.length === 0) {
+  errors.push("skills/: expected at least one skill directory");
+}
+for (const skill of skillDirs) {
   const file = path.join(skillsDir, skill.name, "SKILL.md");
   if (!fs.existsSync(file)) {
     errors.push(`skills/${skill.name}: missing SKILL.md`);
@@ -103,7 +108,14 @@ for (const skill of fs.readdirSync(skillsDir, { withFileTypes: true })) {
   }
   const text = fs.readFileSync(file, "utf8");
   if (!text.startsWith("---\n")) errors.push(`skills/${skill.name}: missing frontmatter`);
-  if (!/^name:\s*\S+/m.test(text)) errors.push(`skills/${skill.name}: missing name`);
+  const nameMatch = text.match(/^name:\s*(\S+)/m);
+  if (!nameMatch) {
+    errors.push(`skills/${skill.name}: missing name`);
+  } else if (nameMatch[1] !== skill.name) {
+    errors.push(
+      `skills/${skill.name}: frontmatter name ${JSON.stringify(nameMatch[1])} != directory name`,
+    );
+  }
   if (!/^description:\s*\S+/m.test(text)) errors.push(`skills/${skill.name}: missing description`);
 }
 

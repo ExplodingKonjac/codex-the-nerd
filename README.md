@@ -8,19 +8,19 @@ GPT-class models are exceptional at hard, standardized, strongly-rewarded tasks 
 
 ## What the nerd is for
 
-- Implementing a plan that is already specific.
+- Codebase search, tracing call paths, reading large logs, and technical research.
+- Implementing features, refactors, boilerplate, and migrations.
 - Debugging a failure with a reproducible command.
-- Reviewing a diff for concrete, file-level findings.
+- Reviewing a diff for concrete, `file:line` findings.
 - Writing or strengthening tests.
 - Solving a constrained algorithm with validation.
 - Independently verifying a claim, fix, or migration.
 
 ## What it is not for
 
-- Deciding what to build, product direction, or design taste.
-- Open-ended research where "done" is undefined.
+- Direction: deciding what to build, product goals, or architectural trade-offs.
+- Quality & taste: replacing the main agent's own diff review, evidence verification, or aesthetic judgment.
 - Irreversible operations whose policy is undecided.
-- A replacement for the caller's own judgment or verification.
 
 ## Model routing
 
@@ -29,8 +29,8 @@ The tool descriptions teach the agent to pick deliberately:
 | Model | Cost | Use for |
 | --- | --- | --- |
 | **GPT 6.2 Astra** (`gpt-6.2-astra`, alias `astra`) | Highest | Hardest work: subtle algorithms, concurrency, deep refactors, security-sensitive reviews. Escalate only when Sol fails or the task is clearly above general implementation. |
-| **GPT 6.2 Sol** (`gpt-6.2-sol`, alias `sol`) | Most economic, default | Most general work: implementation from a precise plan, code review, debugging, tests, verification. |
-| **GPT 6.1 Terra** (`gpt-6.1-terra`, alias `terra`) | Cheapest | Dummy work: boilerplate, renames, formatting, simple scaffolding. |
+| **GPT 6.2 Sol** (`gpt-6.2-sol`, alias `sol`) | Most economic, default | Most general work: codebase search and technical research, implementation from a precise plan, code review, debugging, tests, verification. |
+| **GPT 6.1 Terra** (`gpt-6.1-terra`, alias `terra`) | Cheapest | Dummy work: simple lookups, boilerplate, renames, formatting, simple scaffolding. |
 
 `doctor` checks the Codex catalog and warns if a curated ID is missing.
 
@@ -109,7 +109,7 @@ The local database preserves IDs across restarts. Find saved tasks with `list_su
 | `interrupt_subagent` | Request interruption of the active task |
 | `list_subagents` | Find tasks registered in a workspace |
 
-Five prompts (`implement_task`, `review_code`, `debug_failure`, `verify_changes`, `solve_problem`) and five host-native skills ship in the plugin.
+The unified `use-codex-the-nerd` skill ships in the plugin; the MCP server exposes tools only so the main agent can craft task prompts freely.
 
 ## Safety
 

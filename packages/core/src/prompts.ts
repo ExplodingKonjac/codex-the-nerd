@@ -26,14 +26,14 @@ export function buildTaskPrompt(options: {
   return lines.join("\n");
 }
 
-export const SERVER_INSTRUCTIONS = `codex-the-nerd gives you a Codex subagent for hard, bounded tasks: implementing a precise plan, fixing a reproducible bug, reviewing a diff, writing tests, solving a constrained algorithm, or verifying a change.
+export const SERVER_INSTRUCTIONS = `codex-the-nerd gives you Codex subagents for all execution heavy lifting: codebase search, technical research, implementing features and refactors, fixing bugs, reviewing diffs, writing tests, solving algorithms, and verifying claims.
 
 Workflow:
-1. Call spawn_subagent with the goal, acceptance criteria, constraints, and evidence you expect. Use read-only access for review and verification.
-2. Keep the returned subagent_id. Call wait_subagent for the report or wait_subagents to poll several tasks together.
-3. Inspect the report and command evidence. Verify claims yourself and check the workspace diff.
-4. Use send_input to continue a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
+1. Call spawn_subagent with a clear, tailored task brief (goal, scope, acceptance criteria or expected output, constraints, and evidence you expect). Use access="read-only" for search, research, review, and verification (safe to parallelize); use access="workspace-write" for edits.
+2. Keep the returned subagent_id. Call wait_subagent for the report (detail="evidence" for command proof) or wait_subagents to poll several tasks together.
+3. Gatekeep the result: inspect diffs, cited file:line references, and command evidence; evaluate quality and taste before accepting.
+4. Use send_input to continue or refine a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
 
 ${modelRoutingInstructions()}
 
-Delegate work that has clear inputs, constraints, and a checkable definition of done. Keep goal-setting, product and design judgment, open-ended research, and undecided irreversible actions for yourself.`;
+Offload legwork and execution to Codex subagents. Keep direction, product and architectural trade-offs, quality and aesthetic judgment, and undecided irreversible actions for yourself.`;

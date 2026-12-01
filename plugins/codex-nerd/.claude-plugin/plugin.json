@@ -1,7 +1,7 @@
 {
   "name": "codex-nerd",
   "version": "0.4.0",
-  "description": "Delegate hard, bounded, checkable work to a Codex nerd: implementation, review, debugging, tests, algorithms, and verification.",
+  "description": "Offload heavy lifting — search, research, coding, debugging, review, tests, and verification — to Codex subagents while keeping direction, quality, and taste in the main agent.",
   "author": {
     "name": "codex-the-nerd contributors"
   },
@@ -12,6 +12,7 @@
     "codex",
     "subagent",
     "mcp",
-    "delegation"
+    "delegation",
+    "research"
   ]
 }

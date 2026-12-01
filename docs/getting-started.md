@@ -34,7 +34,7 @@ claude plugin marketplace add ExplodingKonjac/codex-the-nerd
 claude plugin install codex-nerd@codex-the-nerd
 ```
 
-Inside a session, `/plugin` shows the plugin and its MCP server; `/mcp` shows `plugin:codex-nerd:codex`. The five skills appear as `/codex-nerd:delegate-*`.
+Inside a session, `/plugin` shows the plugin and its MCP server; `/mcp` shows `plugin:codex-nerd:codex`. The unified skill appears as `/codex-nerd:use-codex-the-nerd`.
 
 For local development without installing:
 
@@ -55,7 +55,7 @@ agy plugin install ./plugins/codex-nerd
 agy plugin validate plugins/codex-nerd --strict
 ```
 
-The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json` (Antigravity native), so it works with or without `enable-agent-plugins-spec`. It also ships five skills and a `model_decision` rule.
+The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json` (Antigravity native), so it works with or without `enable-agent-plugins-spec`. It also ships the `use-codex-the-nerd` skill and a `model_decision` rule.
 
 Validate before/after editing:
 
@@ -94,7 +94,7 @@ OpenCode names tools `<server>_<tool>`, so they appear as `codex_spawn_subagent`
 
 ## First delegation
 
-Ask your host agent to use the implementation skill, or call the tools directly:
+Ask your host agent to use the `use-codex-the-nerd` skill, or call the tools directly:
 
 ```text
 Use codex_spawn_subagent with model "sol" and this task:

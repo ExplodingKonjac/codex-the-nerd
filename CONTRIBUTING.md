@@ -67,12 +67,11 @@ and any skill/rule wording. Tests assert the agent-facing table.
 6. Keep the tool count and description budget tight; hosts pay context for every
    tool.
 
-## Adding a skill or prompt
+## Editing the skill
 
 - Skills live in `plugins/codex-nerd/skills/<name>/SKILL.md` with `name` and
-  `description` frontmatter. They are shared by Claude Code and Antigravity.
-- MCP prompts live in `packages/mcp-server/src/prompts.ts`; keep them thin
-  wrappers over the tools.
+  `description` frontmatter matching the directory name. They are shared by
+  Claude Code and Antigravity.
 
 ## Versioning and release
 

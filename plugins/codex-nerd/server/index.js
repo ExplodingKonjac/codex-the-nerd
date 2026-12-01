@@ -7725,7 +7725,7 @@ var MODEL_ROUTING = [
     label: "GPT 6.2 Sol",
     tier: "general",
     cost: "economical",
-    when: "General nerd work and the default: implementation from a precise plan, code review, debugging, test writing, verification. Best cost/capability balance.",
+    when: "General nerd work and the default: codebase search and technical research, implementation from a precise plan, code review, debugging, test writing, verification. Best cost/capability balance.",
     catalogDescription: "Fast, go-to model for coding and everyday work."
   },
   {
@@ -7734,7 +7734,7 @@ var MODEL_ROUTING = [
     label: "GPT 6.1 Terra",
     tier: "cheap",
     cost: "cheapest",
-    when: "Dummy/mechanical work: boilerplate, renames, formatting, simple test scaffolding, low-judgment edits. Do not use for judgment-heavy work.",
+    when: "Dummy/mechanical work: simple lookups, boilerplate, renames, formatting, simple test scaffolding, low-judgment edits. Do not use for judgment-heavy work.",
     catalogDescription: "Efficient model that excels at visual understanding and computer use."
   }
 ];
@@ -7762,8 +7762,8 @@ function routingForModelId(modelId) {
 function modelRoutingInstructions() {
   return `Model routing is deliberate:
 - GPT 6.2 Astra (gpt-6.2-astra): hardest work, most expensive. Use only when Sol has failed or the task is clearly above general implementation.
-- GPT 6.2 Sol (gpt-6.2-sol): most general work, most economic, the default. Use for implementation, review, debugging, tests.
-- GPT 6.1 Terra (gpt-6.1-terra): dummy work, cheapest. Use for boilerplate, renames, formatting, simple scaffolding.
+- GPT 6.2 Sol (gpt-6.2-sol): most general work, most economic, the default. Use for codebase search, research, implementation, review, debugging, tests, and verification.
+- GPT 6.1 Terra (gpt-6.1-terra): dummy work, cheapest. Use for simple lookups, boilerplate, renames, formatting, simple scaffolding.
 Pass \`model\` as an exact id or alias astra/sol/terra.`;
 }
 
@@ -7921,17 +7921,17 @@ function buildTaskPrompt(options) {
   }
   return lines.join("\n");
 }
-var SERVER_INSTRUCTIONS = `codex-the-nerd gives you a Codex subagent for hard, bounded tasks: implementing a precise plan, fixing a reproducible bug, reviewing a diff, writing tests, solving a constrained algorithm, or verifying a change.
+var SERVER_INSTRUCTIONS = `codex-the-nerd gives you Codex subagents for all execution heavy lifting: codebase search, technical research, implementing features and refactors, fixing bugs, reviewing diffs, writing tests, solving algorithms, and verifying claims.
 
 Workflow:
-1. Call spawn_subagent with the goal, acceptance criteria, constraints, and evidence you expect. Use read-only access for review and verification.
-2. Keep the returned subagent_id. Call wait_subagent for the report or wait_subagents to poll several tasks together.
-3. Inspect the report and command evidence. Verify claims yourself and check the workspace diff.
-4. Use send_input to continue a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
+1. Call spawn_subagent with a clear, tailored task brief (goal, scope, acceptance criteria or expected output, constraints, and evidence you expect). Use access="read-only" for search, research, review, and verification (safe to parallelize); use access="workspace-write" for edits.
+2. Keep the returned subagent_id. Call wait_subagent for the report (detail="evidence" for command proof) or wait_subagents to poll several tasks together.
+3. Gatekeep the result: inspect diffs, cited file:line references, and command evidence; evaluate quality and taste before accepting.
+4. Use send_input to continue or refine a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
 
 ${modelRoutingInstructions()}
 
-Delegate work that has clear inputs, constraints, and a checkable definition of done. Keep goal-setting, product and design judgment, open-ended research, and undecided irreversible actions for yourself.`;
+Offload legwork and execution to Codex subagents. Keep direction, product and architectural trade-offs, quality and aesthetic judgment, and undecided irreversible actions for yourself.`;
 
 // packages/core/src/session/items.ts
 import path2 from "node:path";
@@ -24619,148 +24619,6 @@ var EMPTY_COMPLETION_RESULT = {
   }
 };
 
-// packages/mcp-server/src/prompts.ts
-var PROMPT_ARGS = {
-  workspace: external_exports.string().optional().describe("Project directory; defaults to the MCP workspace root."),
-  task: external_exports.string().describe("The precise assignment."),
-  acceptance_criteria: external_exports.string().optional().describe("Newline-separated checkable criteria that define done."),
-  constraints: external_exports.string().optional().describe("Newline-separated hard constraints.")
-};
-function promptText(args) {
-  const criteria = (args.acceptance_criteria ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-  const constraints = (args.constraints ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
-  const assignment = buildTaskPrompt({
-    task: args.task,
-    ...criteria.length ? { acceptanceCriteria: criteria } : {},
-    ...constraints.length ? { constraints } : {}
-  });
-  const workspaceLine = args.workspace ? `Workspace: ${args.workspace}
-
-` : "";
-  return `Delegate this assignment to a Codex subagent.
-
-${workspaceLine}1. Call spawn_subagent${args.readOnly ? ' with access "read-only"' : ""}. Use model "sol" unless the task is clearly mechanical (use "terra") or genuinely hard (use "astra"). Pass this as task:
-${assignment.split("\n").map((line) => `   ${line}`).join("\n")}
-2. Call wait_subagent with the returned subagent_id. If it returns running, inspect progress and call it again.
-3. Verify the result before reporting back. Inspect the workspace diff and re-run the key commands.
-
-${args.emphasis}`;
-}
-function registerPrompts(server) {
-  server.registerPrompt(
-    "implement_task",
-    {
-      title: "Implement a precise task",
-      description: "Delegate a bounded implementation with checkable acceptance criteria and a clear definition of done.",
-      argsSchema: PROMPT_ARGS
-    },
-    (args) => ({
-      messages: [
-        {
-          role: "user",
-          content: {
-            type: "text",
-            text: promptText({
-              ...args,
-              emphasis: "Ask for the smallest coherent diff, the relevant tests/build, and no unrelated refactoring."
-            })
-          }
-        }
-      ]
-    })
-  );
-  server.registerPrompt(
-    "review_code",
-    {
-      title: "Review a diff",
-      description: "Delegate a demanding code review with concrete file:line findings, severity, and evidence; no edits.",
-      argsSchema: PROMPT_ARGS
-    },
-    (args) => ({
-      messages: [
-        {
-          role: "user",
-          content: {
-            type: "text",
-            text: promptText({
-              ...args,
-              readOnly: true,
-              emphasis: "Ask for findings ordered by severity, file:line references, the failure scenario, and a suggested fix. Refuse vague style opinions."
-            })
-          }
-        }
-      ]
-    })
-  );
-  server.registerPrompt(
-    "debug_failure",
-    {
-      title: "Debug a reproducible failure",
-      description: "Delegate root-cause analysis and a minimal fix with a regression test and evidence.",
-      argsSchema: PROMPT_ARGS
-    },
-    (args) => ({
-      messages: [
-        {
-          role: "user",
-          content: {
-            type: "text",
-            text: promptText({
-              ...args,
-              emphasis: "Ask for a reproduction first, a stated root cause, a minimal fix, and proof that the failing case now passes."
-            })
-          }
-        }
-      ]
-    })
-  );
-  server.registerPrompt(
-    "verify_changes",
-    {
-      title: "Verify a claim or change",
-      description: "Independent verification: re-run commands, inspect artifacts, report pass/fail with raw evidence.",
-      argsSchema: PROMPT_ARGS
-    },
-    (args) => ({
-      messages: [
-        {
-          role: "user",
-          content: {
-            type: "text",
-            text: promptText({
-              ...args,
-              readOnly: true,
-              emphasis: "Ask for pass, fail, or blocked, with commands and exit codes. Re-run the important checks yourself."
-            })
-          }
-        }
-      ]
-    })
-  );
-  server.registerPrompt(
-    "solve_problem",
-    {
-      title: "Solve a constrained algorithm problem",
-      description: "Delegate an algorithmic solution with constraints, complexity analysis, proof sketch, and validation.",
-      argsSchema: PROMPT_ARGS
-    },
-    (args) => ({
-      messages: [
-        {
-          role: "user",
-          content: {
-            type: "text",
-            text: promptText({
-              ...args,
-              emphasis: "Use Astra when the problem is genuinely hard. Ask for approach, complexity, implementation, edge-case validation, and a proof sketch."
-            })
-          }
-        }
-      ]
-    })
-  );
-}
-
 // packages/mcp-server/src/tools.ts
 var id = external_exports.string().min(1).max(100).describe("ID returned by spawn_subagent or list_subagents.");
 var workspace = external_exports.string().trim().min(1).optional().describe("Project directory. Defaults to the host workspace.");
@@ -24998,7 +24856,6 @@ function createNerdServer(options = {}) {
   });
   const manager = options.manager ?? new SubagentManager(config2, sessions);
   registerTools({ server, manager, config: config2, logger });
-  registerPrompts(server);
   return { server, manager, config: config2, logger };
 }
 

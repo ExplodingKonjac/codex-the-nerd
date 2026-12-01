@@ -1,13 +1,13 @@
 # codex-nerd plugin
 
-Delegate hard, bounded, checkable work to a Codex nerd.
+Offload execution heavy lifting — search, research, coding, debugging, review, and verification — to Codex subagents while keeping direction, quality, and taste in the main agent.
 
 ## What it provides
 
 - A bundled stdio server with `spawn_subagent`, `send_input`, `wait_subagent`,
   `wait_subagents`, `interrupt_subagent`, and `list_subagents`.
-- Five delegation skills: implementation, code review, debugging, verification, algorithms.
-- An Antigravity delegation rule.
+- The unified `use-codex-the-nerd` skill covering search, research, implementation, debugging, code review, verification, and algorithms.
+- An Antigravity `model_decision` delegation rule.
 - Astra/Sol/Terra routing in the server instructions.
 
 The server is bundled into the plugin, so installation does not fetch anything
@@ -69,7 +69,7 @@ The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json`
 ## Safety
 
 Default tasks use `workspace-write` with Codex `auto_review`. Use
-`access: "read-only"` for review and verification.
+`access: "read-only"` for search, research, review, and verification.
 
 Run the bundled doctor from a checkout:
 

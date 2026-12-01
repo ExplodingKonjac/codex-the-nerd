@@ -32,7 +32,7 @@ export const MODEL_ROUTING: readonly ModelRoutingEntry[] = [
     label: "GPT 6.2 Sol",
     tier: "general",
     cost: "economical",
-    when: "General nerd work and the default: implementation from a precise plan, code review, debugging, test writing, verification. Best cost/capability balance.",
+    when: "General nerd work and the default: codebase search and technical research, implementation from a precise plan, code review, debugging, test writing, verification. Best cost/capability balance.",
     catalogDescription: "Fast, go-to model for coding and everyday work.",
   },
   {
@@ -41,7 +41,7 @@ export const MODEL_ROUTING: readonly ModelRoutingEntry[] = [
     label: "GPT 6.1 Terra",
     tier: "cheap",
     cost: "cheapest",
-    when: "Dummy/mechanical work: boilerplate, renames, formatting, simple test scaffolding, low-judgment edits. Do not use for judgment-heavy work.",
+    when: "Dummy/mechanical work: simple lookups, boilerplate, renames, formatting, simple test scaffolding, low-judgment edits. Do not use for judgment-heavy work.",
     catalogDescription: "Efficient model that excels at visual understanding and computer use.",
   },
 ] as const;
@@ -106,7 +106,7 @@ export function modelRoutingFieldDescription(): string {
 export function modelRoutingInstructions(): string {
   return `Model routing is deliberate:
 - GPT 6.2 Astra (gpt-6.2-astra): hardest work, most expensive. Use only when Sol has failed or the task is clearly above general implementation.
-- GPT 6.2 Sol (gpt-6.2-sol): most general work, most economic, the default. Use for implementation, review, debugging, tests.
-- GPT 6.1 Terra (gpt-6.1-terra): dummy work, cheapest. Use for boilerplate, renames, formatting, simple scaffolding.
+- GPT 6.2 Sol (gpt-6.2-sol): most general work, most economic, the default. Use for codebase search, research, implementation, review, debugging, tests, and verification.
+- GPT 6.1 Terra (gpt-6.1-terra): dummy work, cheapest. Use for simple lookups, boilerplate, renames, formatting, simple scaffolding.
 Pass \`model\` as an exact id or alias astra/sol/terra.`;
 }

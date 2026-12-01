@@ -25,7 +25,7 @@ and submission metadata.
 | Package | Name | Responsibility |
 | --- | --- | --- |
 | `packages/core` | `@codex-the-nerd/core` (private) | app-server protocol types, JSON-RPC client, session manager, workspace policy, prompts, model routing |
-| `packages/mcp-server` | `codex-the-nerd` (private) | `mcp`, `doctor`, and `migrate` CLI, six tools and five prompts |
+| `packages/mcp-server` | `codex-the-nerd` (private) | `mcp`, `doctor`, and `migrate` CLI, six tools |
 
 `packages/mcp-server` is private: the shipped artifact is the bundled
 `plugins/codex-nerd/server/index.js`, built by `scripts/build-plugin.mjs` with

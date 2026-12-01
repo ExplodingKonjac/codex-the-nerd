@@ -8,8 +8,8 @@ how much capability the task deserves. The server instructions carry the routing
 | Model | Id / alias | Cost | When |
 | --- | --- | --- | --- |
 | GPT 6.2 Astra | `gpt-6.2-astra` / `astra` | Highest | Hardest work: subtle algorithms, concurrency, deep refactors, security-sensitive reviews. Escalate only when Sol has failed or the task is clearly above general implementation. |
-| GPT 6.2 Sol | `gpt-6.2-sol` / `sol` | Most economic (default) | Most general work: implementation from a precise plan, code review, debugging, tests, verification. |
-| GPT 6.1 Terra | `gpt-6.1-terra` / `terra` | Cheapest | Dummy work: boilerplate, renames, formatting, simple test scaffolding. Not for judgment-heavy work. |
+| GPT 6.2 Sol | `gpt-6.2-sol` / `sol` | Most economic (default) | Most general work: codebase search and technical research, implementation from a precise plan, code review, debugging, tests, verification. |
+| GPT 6.1 Terra | `gpt-6.1-terra` / `terra` | Cheapest | Dummy work: simple lookups, boilerplate, renames, formatting, simple test scaffolding. Not for judgment-heavy work. |
 
 This wording is curated for delegation. Codex's own `model/list` descriptions
 may differ (for example, Terra's catalog text emphasizes visual understanding

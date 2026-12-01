@@ -60,7 +60,7 @@ describe("MCP server surface", () => {
     expect(wait?.annotations?.readOnlyHint).toBe(true);
   });
 
-  it("lists the delegation prompts", async () => {
+  it("exposes tools only without hardcoded MCP prompts", async () => {
     const { server } = createNerdServer({ config, logger: silentLogger, manager });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -68,10 +68,7 @@ describe("MCP server surface", () => {
 
     client = new Client({ name: "test", version: "0.0.0" });
     await client.connect(clientTransport);
-    const prompts = await client.listPrompts();
-    expect(prompts.prompts.map((prompt) => prompt.name).sort()).toEqual(
-      ["implement_task", "review_code", "debug_failure", "verify_changes", "solve_problem"].sort(),
-    );
+    expect(client.getServerCapabilities()?.prompts).toBeUndefined();
   });
 
   it("returns actionable tool errors", async () => {
