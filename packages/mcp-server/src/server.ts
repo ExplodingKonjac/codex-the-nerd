@@ -9,7 +9,6 @@ import {
   SubagentManager,
 } from "@codex-the-nerd/core";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { registerPrompts } from "./prompts";
 import { registerTools } from "./tools";
 import { VERSION } from "./version";
 
@@ -69,7 +68,6 @@ export function createNerdServer(options: CreateNerdServerOptions = {}): NerdSer
 
   const manager = options.manager ?? new SubagentManager(config, sessions);
   registerTools({ server, manager, config, logger });
-  registerPrompts(server);
 
   return { server, manager, config, logger };
 }
