@@ -1,6 +1,6 @@
 {
   "name": "codex-nerd",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Offload heavy lifting — search, research, coding, debugging, review, tests, and verification — to Codex subagents while keeping direction, quality, and taste in the main agent.",
   "author": {
     "name": "codex-the-nerd contributors"
