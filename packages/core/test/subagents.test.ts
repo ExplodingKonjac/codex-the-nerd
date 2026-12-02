@@ -61,6 +61,10 @@ describe("persistent subagents", () => {
     const { connect, fake, internal } = await fixture();
     const first = connect();
     const spawned = await first.spawn({ task: "inspect", title: "saved", access: "read-only" });
+    const firstTurnStart = fake.calls.find((call) => call.method === "turn/start");
+    expect((firstTurnStart?.params as { input: Array<{ text?: string }> }).input[0]?.text).toBe(
+      "inspect",
+    );
     const { thread, turn } = internal("saved");
     fake.completeTurn(thread.id, turn.id, { text: "Done" });
     await first.shutdown();
@@ -73,6 +77,10 @@ describe("persistent subagents", () => {
     expect(await restored.send(spawned.subagent_id, "check again", false)).toMatchObject({
       state: "running",
     });
+    const secondTurnStart = fake.calls.filter((call) => call.method === "turn/start").at(-1);
+    expect((secondTurnStart?.params as { input: Array<{ text?: string }> }).input[0]?.text).toBe(
+      "check again",
+    );
     expect(fake.calls.find((call) => call.method === "thread/resume")?.params).toMatchObject({
       sandbox: "read-only",
     });

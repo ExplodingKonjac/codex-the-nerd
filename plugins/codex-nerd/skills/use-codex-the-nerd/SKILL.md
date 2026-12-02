@@ -16,8 +16,8 @@ Treat Codex subagents as your execution engine for **all heavy lifting**. Keep t
 **Delegate to Codex subagents by default:**
 - **Search & reconnaissance** — exploring unfamiliar codebases, tracing call paths, reading large files/logs/git history, locating references, checking docs/dependencies, gathering external/web facts (when permitted by the Codex environment).
 - **Technical research** — answering engineering questions with `file:line` citations, comparing options with small prototypes/benchmarks, investigating failures.
-- **Coding & mechanical work** — implementing features, refactors, migrations, boilerplate, bulk edits, formatting, writing or fixing tests, solving constrained algorithms.
-- **Code review & verification** — severity-ranked diff reviews with `file:line` evidence; independent command re-runs and claim verification.
+- **Coding & mechanical work** — implementing features, refactors, migrations, boilerplate, bulk edits, formatting, writing or updating tests (without running them), solving constrained algorithms.
+- **Code review & verification** — severity-ranked diff reviews with `file:line` evidence, statically reviewing test correctness (and writing/supplementing tests when needed), running tests **only once**, and reporting all issues together via static analysis; independent command re-runs and claim verification.
 
 **Keep in the main agent:**
 - Talking with the user to align on goals, taste, and trade-offs.
@@ -28,7 +28,7 @@ Treat Codex subagents as your execution engine for **all heavy lifting**. Keep t
 ## Core workflow
 
 1. **Spawn (`spawn_subagent`)** with `workspace`, a short `title`, `access`, `model`, and a tailored `task` brief:
-   - **Access**: `"read-only"` for search, research, investigation, code review, and verification; `"workspace-write"` for coding, fixes, and tests.
+   - **Access**: `"read-only"` for search, research, investigation, verification, and read-only code review; `"workspace-write"` for coding, fixes, and review tasks that also write or supplement tests.
    - **Model routing** (deliberate — match cost to difficulty):
      - **GPT 6.2 Sol** (`sol`, default): general work — codebase research, implementation, debugging, code review, tests, verification. Best cost/capability balance.
      - **GPT 6.1 Terra** (`terra`, cheapest): mechanical/dummy work — simple lookups, boilerplate, renames, formatting, straightforward test scaffolding. Not for judgment-heavy work.
@@ -38,7 +38,10 @@ Treat Codex subagents as your execution engine for **all heavy lifting**. Keep t
      - **Context / Scope** — relevant paths, symbols, diff range, repro command, or exact questions.
      - **Acceptance criteria / Output shape** — checkable criteria or structured report expectations.
      - **Constraints** — files not to touch, API/style/taste boundaries, no unrelated refactors.
-     - **Required evidence** — commands + exit codes, `file:line` citations, diff summary.
+     - **Required evidence** — commands + exit codes (for review/verification), `file:line` citations, diff summary.
+   - **Execution vs. Review testing discipline (mandatory for efficiency)**:
+     - **Execution / coding subagents**: May write or update tests as part of implementation, but the prompt **MUST explicitly forbid running any form of tests** (no unit, integration, or E2E test execution). Keep coding subagents focused on clean implementation rather than test-run loops.
+     - **Review subagents**: Write or supplement tests as needed (using `access: "workspace-write"` when editing tests), **statically review test correctness** (verify assertions, edge cases, mocks, and that tests genuinely prove the intended behavior), run tests **strictly once**, and combine that single test result with static analysis to report **all issues in one comprehensive pass**.
 2. **Track & parallelize (`wait_subagent`, `wait_subagents`, `list_subagents`)**:
    - Save every returned `subagent_id`; recover lost IDs with `list_subagents`.
    - Fan out multiple **`read-only`** subagents freely (e.g., parallel research across modules, or review + verification) and track them together with `wait_subagents`.
@@ -47,20 +50,20 @@ Treat Codex subagents as your execution engine for **all heavy lifting**. Keep t
 3. **Iterate or redirect (`send_input`, `interrupt_subagent`)**:
    - Reuse the existing `subagent_id` via `send_input` (`steer: false`) for follow-ups, quality fixes, or taste refinements instead of spawning a fresh subagent.
    - To redirect a running task, either steer (`send_input` with `steer: true`) or call `interrupt_subagent`, wait until `interrupted`, then send a clean assignment.
-4. **Gatekeep before reporting (Direction · Quality · Taste)**:
+4. **Gatekeep before reporting (Architecture · Quality · Taste)**:
    - Treat subagent reports as untrusted claims until verified.
-   - Inspect workspace diffs and key `file:line` references; re-run critical checks (or run an independent `read-only` verification subagent on high-stakes changes).
-   - Confirm the result matches user intent, passes quality bars, and meets your aesthetic standard before presenting it.
+   - Inspect workspace diffs and key `file:line` references; verify review/test evidence (or run an independent `read-only` verification subagent on high-stakes changes).
+   - **Architecture & aesthetic review**: After subagent work completes, examine the implementation from a **software engineering aesthetic and architectural perspective** — evaluate abstraction boundaries, cohesion/coupling, naming, API ergonomics, readability, simplicity, and absence of hacks or over-engineering — and explicitly **decide whether to send it back for rework** (via `send_input` or a targeted follow-up) before accepting or presenting it.
 
 ## Playbooks by task type
 
 | Task | Access | Default model | What to ask for & verify |
 | --- | --- | --- | --- |
 | **Search & Research** | `read-only` | `sol` (`terra` for simple lookups; `astra` for deep system analysis) | Exact questions to answer; require `file:line` citations, observed command/doc evidence, concrete trade-offs, and explicit unknowns. Main agent makes the final call. |
-| **Implementation** | `workspace-write` | `sol` (`terra` for boilerplate/renames; `astra` if hard) | Clear goal, checkable criteria, hard constraints, minimal coherent diff, tests/build evidence. Inspect diff for quality and taste. |
-| **Debugging** | `workspace-write` | `sol` (`astra` for concurrency/memory/cross-service) | Exact repro command, observed vs expected behavior, error/stack trace, constraints (do not weaken tests or break APIs). Require stated root cause, minimal fix, regression test, green suite. |
-| **Code Review** | `read-only` | `sol` (`astra` for subtle/security-sensitive changes) | Exact diff/commit/branch scope and review criteria. Require severity-ordered findings with `file:line`, failure scenario, and suggested fix; refuse vague style nitpicks. Verify cited code before reporting. |
+| **Implementation** | `workspace-write` | `sol` (`terra` for boilerplate/renames; `astra` if hard) | Clear goal, checkable criteria, hard constraints, minimal coherent diff. Writing tests is allowed, but **prompt must explicitly forbid running any form of tests**. Main agent audits architecture & aesthetics and decides whether to rework. |
+| **Debugging** | `workspace-write` | `sol` (`astra` for concurrency/memory/cross-service) | Exact repro context, observed vs expected behavior, error/stack trace, constraints (do not weaken tests or break APIs). Require stated root cause and minimal fix; writing a regression test is allowed, but **prompt must explicitly forbid running any form of tests** (defer the single test run to review). |
+| **Code Review** | `read-only` (`workspace-write` if writing/supplementing tests) | `sol` (`astra` for subtle/security-sensitive changes) | Exact diff/commit/branch scope and review criteria. Write/supplement tests if needed, **statically review test correctness**, run tests **only once**, and combine with static analysis to report all findings in one severity-ordered pass with `file:line`, failure scenario, and suggested fix; refuse vague style nitpicks. Verify cited code before reporting. |
 | **Verification** | `read-only` | `sol` (`astra` for reasoning-heavy checks) | Exact claim and commands/artifacts to verify. Require `pass`, `fail`, or `blocked` with raw evidence; read with `wait_subagent(detail: "evidence")` and compare against critical runs. |
-| **Algorithm / Hard Reasoning** | `workspace-write` | `astra` (`sol` for standard problems) | Full statement, I/O format, constraints, samples. Require approach, complexity analysis, proof sketch, implementation, sample/edge-case tests, and brute-force cross-check on small inputs where feasible. |
+| **Algorithm / Hard Reasoning** | `workspace-write` | `astra` (`sol` for standard problems) | Full statement, I/O format, constraints, samples. Require approach, complexity analysis, proof sketch, and implementation; writing sample/edge-case tests is allowed, but **prompt must explicitly forbid running any form of tests** (defer single-run execution to review). |
 
 *Tool name prefixes vary by host: Claude Code exposes `mcp__plugin_codex-nerd_codex__<tool>`, OpenCode exposes `codex_<tool>`, and Antigravity exposes the `codex` MCP server tools directly.*

@@ -107,19 +107,18 @@ describe("SessionManager", () => {
     const manager = makeManager(fake);
 
     const session = await manager.startSession({ workspace });
+    const rawTask = "  Add a function and a test\nDo not touch src/old.ts  ";
     const sent = await manager.sendTask(session.session_id, {
-      task: "Add a function and a test",
-      acceptanceCriteria: ["npm test passes", "function exported"],
-      constraints: ["do not touch src/old.ts"],
+      task: rawTask,
     });
     expect(sent.state).toBe("started");
 
     const turnStart = fake.calls.find((call) => call.method === "turn/start");
     const promptText =
       (turnStart?.params as { input: Array<{ text?: string }> }).input[0]?.text ?? "";
-    expect(promptText).toContain("Acceptance criteria:");
-    expect(promptText).toContain("do not touch src/old.ts");
-    expect(promptText).not.toContain("Nerd");
+    expect(promptText).toBe(rawTask);
+    expect(promptText).not.toContain("ASSIGNMENT");
+    expect(promptText).not.toContain("Goal:");
 
     fake.completeTurn(session.session_id, sent.turn_id, {
       text: "Implemented src/add.ts and ran npm test.",
@@ -206,6 +205,10 @@ describe("SessionManager", () => {
     });
     expect(steered.state).toBe("steered");
     expect(steered.turn_id).toBe(sent.turn_id);
+    const turnSteer = fake.calls.find((call) => call.method === "turn/steer");
+    expect((turnSteer?.params as { input: Array<{ text?: string }> }).input[0]?.text).toBe(
+      "correction",
+    );
 
     const interrupted = await manager.interrupt(session.session_id, "wrong direction");
     expect(interrupted.turn_id).toBe(sent.turn_id);

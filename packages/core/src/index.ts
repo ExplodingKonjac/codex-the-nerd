@@ -17,7 +17,7 @@ export {
   resolveModel,
   routingForModelId,
 } from "./model-routing";
-export { buildTaskPrompt, SERVER_INSTRUCTIONS } from "./prompts";
+export { SERVER_INSTRUCTIONS } from "./prompts";
 export * from "./session/items";
 export type { SessionManagerOptions } from "./session/manager";
 export { SessionManager } from "./session/manager";

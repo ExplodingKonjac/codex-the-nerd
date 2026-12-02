@@ -1,31 +1,5 @@
 import { modelRoutingInstructions } from "./model-routing";
 
-export function buildTaskPrompt(options: {
-  task: string;
-  acceptanceCriteria?: string[];
-  constraints?: string[];
-}): string {
-  const lines = ["ASSIGNMENT", "", "Goal:", options.task.trim()];
-
-  const criteria = options.acceptanceCriteria?.map((item) => item.trim()).filter(Boolean) ?? [];
-  if (criteria.length) {
-    lines.push("", "Acceptance criteria:");
-    criteria.forEach((item, index) => {
-      lines.push(`${index + 1}. ${item}`);
-    });
-  }
-
-  const constraints = options.constraints?.map((item) => item.trim()).filter(Boolean) ?? [];
-  if (constraints.length) {
-    lines.push("", "Constraints:");
-    for (const item of constraints) {
-      lines.push(`- ${item}`);
-    }
-  }
-
-  return lines.join("\n");
-}
-
 export const SERVER_INSTRUCTIONS = `codex-the-nerd gives you Codex subagents for all execution heavy lifting: codebase search, technical research, implementing features and refactors, fixing bugs, reviewing diffs, writing tests, solving algorithms, and verifying claims.
 
 Workflow:

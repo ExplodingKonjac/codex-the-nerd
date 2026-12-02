@@ -7903,24 +7903,6 @@ function createLogger(options = {}) {
 }
 
 // packages/core/src/prompts.ts
-function buildTaskPrompt(options) {
-  const lines = ["ASSIGNMENT", "", "Goal:", options.task.trim()];
-  const criteria = options.acceptanceCriteria?.map((item) => item.trim()).filter(Boolean) ?? [];
-  if (criteria.length) {
-    lines.push("", "Acceptance criteria:");
-    criteria.forEach((item, index) => {
-      lines.push(`${index + 1}. ${item}`);
-    });
-  }
-  const constraints = options.constraints?.map((item) => item.trim()).filter(Boolean) ?? [];
-  if (constraints.length) {
-    lines.push("", "Constraints:");
-    for (const item of constraints) {
-      lines.push(`- ${item}`);
-    }
-  }
-  return lines.join("\n");
-}
 var SERVER_INSTRUCTIONS = `codex-the-nerd gives you Codex subagents for all execution heavy lifting: codebase search, technical research, implementing features and refactors, fixing bugs, reviewing diffs, writing tests, solving algorithms, and verifying claims.
 
 Workflow:
@@ -9118,12 +9100,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     return session;
   }
   async buildInput(session, options) {
-    const text = buildTaskPrompt({
-      task: options.task,
-      ...options.acceptanceCriteria ? { acceptanceCriteria: options.acceptanceCriteria } : {},
-      ...options.constraints ? { constraints: options.constraints } : {}
-    });
-    const input = [{ type: "text", text, text_elements: [] }];
+    const input = [{ type: "text", text: options.task, text_elements: [] }];
     for (const image of options.images ?? []) {
       const resolved = await this.resolveWorkspacePath(session.workspace, image);
       input.push({ type: "localImage", path: resolved });
@@ -24620,6 +24597,7 @@ var EMPTY_COMPLETION_RESULT = {
 };
 
 // packages/mcp-server/src/tools.ts
+var nonBlankText = external_exports.string().min(1).max(5e4).refine((value) => value.trim().length > 0, "Must not be blank.");
 var id = external_exports.string().min(1).max(100).describe("ID returned by spawn_subagent or list_subagents.");
 var workspace = external_exports.string().trim().min(1).optional().describe("Project directory. Defaults to the host workspace.");
 var errorShape = external_exports.object({ code: external_exports.string(), message: external_exports.string() });
@@ -24672,7 +24650,7 @@ function registerTools({
     {
       description: "Start a delegated Codex task and return a reusable subagent ID. Put the goal, constraints, and checks in task.",
       inputSchema: {
-        task: external_exports.string().trim().min(1).max(5e4),
+        task: nonBlankText,
         workspace,
         title: external_exports.string().trim().min(1).max(120).optional(),
         model: external_exports.string().trim().min(1).optional().describe("Exact model ID or alias astra, sol, or terra."),
@@ -24699,7 +24677,7 @@ function registerTools({
       description: "Continue a subagent conversation. Set steer to true only when you intend to change a running task.",
       inputSchema: {
         subagent_id: id,
-        message: external_exports.string().trim().min(1).max(5e4),
+        message: nonBlankText,
         steer: external_exports.boolean().default(false)
       },
       outputSchema: statusShape,

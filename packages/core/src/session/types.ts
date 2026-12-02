@@ -168,8 +168,6 @@ export interface StartSessionOptions {
 export interface SendTaskOptions {
   task: string;
   access?: "read-only" | "workspace-write";
-  acceptanceCriteria?: string[];
-  constraints?: string[];
   outputSchema?: unknown;
   model?: string;
   reasoningEffort?: string;

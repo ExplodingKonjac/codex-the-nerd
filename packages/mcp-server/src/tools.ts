@@ -8,6 +8,11 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
+const nonBlankText = z
+  .string()
+  .min(1)
+  .max(50_000)
+  .refine((value) => value.trim().length > 0, "Must not be blank.");
 const id = z.string().min(1).max(100).describe("ID returned by spawn_subagent or list_subagents.");
 const workspace = z
   .string()
@@ -78,7 +83,7 @@ export function registerTools({
       description:
         "Start a delegated Codex task and return a reusable subagent ID. Put the goal, constraints, and checks in task.",
       inputSchema: {
-        task: z.string().trim().min(1).max(50_000),
+        task: nonBlankText,
         workspace,
         title: z.string().trim().min(1).max(120).optional(),
         model: z
@@ -114,7 +119,7 @@ export function registerTools({
         "Continue a subagent conversation. Set steer to true only when you intend to change a running task.",
       inputSchema: {
         subagent_id: id,
-        message: z.string().trim().min(1).max(50_000),
+        message: nonBlankText,
         steer: z.boolean().default(false),
       },
       outputSchema: statusShape,

@@ -7,7 +7,6 @@ import type { NerdConfig } from "../config";
 import { NerdError } from "../errors";
 import type { Logger } from "../logger";
 import { resolveModel, routingForModelId } from "../model-routing";
-import { buildTaskPrompt } from "../prompts";
 import type {
   ApprovalsReviewer,
   AskForApproval,
@@ -1087,12 +1086,7 @@ export class SessionManager {
     session: ManagedSession,
     options: SendTaskOptions,
   ): Promise<UserInput[]> {
-    const text = buildTaskPrompt({
-      task: options.task,
-      ...(options.acceptanceCriteria ? { acceptanceCriteria: options.acceptanceCriteria } : {}),
-      ...(options.constraints ? { constraints: options.constraints } : {}),
-    });
-    const input: UserInput[] = [{ type: "text", text, text_elements: [] }];
+    const input: UserInput[] = [{ type: "text", text: options.task, text_elements: [] }];
     for (const image of options.images ?? []) {
       const resolved = await this.resolveWorkspacePath(session.workspace, image);
       input.push({ type: "localImage", path: resolved });
