@@ -27,7 +27,9 @@ Treat Codex subagents as your execution engine for **all heavy lifting**. Keep t
 
 ## Core workflow
 
-1. **Spawn (`spawn_subagent`)** with `workspace`, a short `title`, `access`, `model`, and a tailored `task` brief:
+1. **Spawn (`spawn_subagent`) — or reuse an existing persistent session**:
+   - **Leverage session persistence (do not spawn blindly)**: Subagent sessions are **persistent** and retain full conversation history, explored files, and prior decisions across turns. Before calling `spawn_subagent`, check whether an existing subagent already holds relevant context (from saved `subagent_id`s or `list_subagents`) and continue it via `send_input`. Only spawn a fresh subagent when you need a genuinely separate workstream, a different `access` mode or `model` tier, independent judgment (e.g., an unbiased review/verification), or parallel fan-out.
+   - **Parameters**: Pass `workspace`, a short `title`, `access`, `model`, and a tailored `task` brief:
    - **Access**: `"read-only"` for search, research, investigation, verification, and read-only code review; `"workspace-write"` for coding, fixes, and review tasks that also write or supplement tests.
    - **Model routing** (deliberate — match cost to difficulty):
      - **GPT 6.2 Sol** (`sol`, default): general work — codebase research, implementation, debugging, code review, tests, verification. Best cost/capability balance.
@@ -48,7 +50,7 @@ Treat Codex subagents as your execution engine for **all heavy lifting**. Keep t
    - Never run concurrent **`workspace-write`** subagents on the same working tree; use separate git worktrees for parallel writers.
    - Pass `detail: "evidence"` to `wait_subagent` when you need full command/exit-code proof.
 3. **Iterate or redirect (`send_input`, `interrupt_subagent`)**:
-   - Reuse the existing `subagent_id` via `send_input` (`steer: false`) for follow-ups, quality fixes, or taste refinements instead of spawning a fresh subagent.
+   - Take full advantage of persistent subagent context: reuse the existing `subagent_id` via `send_input` (`steer: false`) for follow-ups, rework, related subtasks in the same area, or quality/taste refinements instead of spawning a fresh subagent from scratch.
    - To redirect a running task, either steer (`send_input` with `steer: true`) or call `interrupt_subagent`, wait until `interrupted`, then send a clean assignment.
 4. **Gatekeep before reporting (Architecture · Quality · Taste)**:
    - Treat subagent reports as untrusted claims until verified.

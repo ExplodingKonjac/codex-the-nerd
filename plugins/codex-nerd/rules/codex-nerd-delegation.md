@@ -17,6 +17,6 @@ Default to offloading execution and legwork to Codex subagents so the main agent
      - **GPT 6.1 Terra** (`terra`): dummy/mechanical work, cheapest; simple lookups, boilerplate, renames, formatting.
 2. Track progress and read results with `wait_subagent` (`detail: "evidence"` for command proof) or `wait_subagents` for batches.
 3. Gatekeep before reporting: verify diffs, cited `file:line` references, and command output; inspect the implementation from an architectural and software-engineering aesthetic perspective and explicitly decide whether to send it back for rework.
-4. Reuse the same `subagent_id` via `send_input` for follow-ups or taste/quality refinements, or stop a running task with `interrupt_subagent`.
+4. Subagent sessions are **persistent** — leverage their context continuity by reusing an existing `subagent_id` via `send_input` (or recovering it with `list_subagents`) for follow-ups, rework, or related work instead of blindly spawning new subagents; stop a running task with `interrupt_subagent`.
 
 Keep direction, product/design trade-offs, quality/aesthetic judgment, and undecided irreversible actions in the main agent.
