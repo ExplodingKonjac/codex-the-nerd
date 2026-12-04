@@ -25036,7 +25036,7 @@ function registerTools({
 }
 
 // packages/mcp-server/src/version.ts
-var VERSION = "0.5.2";
+var VERSION = "0.6.0";
 
 // packages/mcp-server/src/server.ts
 function rootsFromUris(uris) {
