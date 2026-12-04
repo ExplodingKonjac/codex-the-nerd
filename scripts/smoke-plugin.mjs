@@ -51,9 +51,10 @@ async function call(name, args = {}) {
 try {
   await connect();
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 6);
+  assert.equal(tools.length, 7);
   assert.ok(tools.every((tool) => tool.outputSchema));
-  const first = await call("spawn_subagent", { task: "smoke" });
+  const task = "smoke".repeat(3000);
+  const first = await call("spawn_subagent", { task });
   const second = await call("spawn_subagent", { task: "keep running" });
   const id = first.subagent_id;
   const batch = await call("wait_subagents", {
@@ -64,6 +65,7 @@ try {
     batch.results.map((entry) => entry.state),
     ["running", "unavailable", "completed"],
   );
+  assert.equal(batch.results[2].report, `Report for ${task}`);
   assert.equal(
     (await call("interrupt_subagent", { subagent_id: second.subagent_id })).interrupt_requested,
     true,
@@ -74,14 +76,28 @@ try {
   );
   await client.close();
   await connect();
+  assert.equal(
+    (await call("wait_subagent", { subagent_id: id, timeout_seconds: 0 })).error.code,
+    "timeout",
+  );
   const recovered = await call("wait_subagent", { subagent_id: id });
-  assert.equal(recovered.report, "Report for smoke");
-  assert.equal(recovered.commands[0].exit_code, 7);
+  assert.equal(recovered.report, `Report for ${task}`);
+  const page = await call("get_subagent_history", { subagent_id: id, limit: 1 });
+  assert.equal(page.items[0].text, recovered.report);
+  const older = await call("get_subagent_history", {
+    subagent_id: id,
+    limit: 1,
+    cursor: page.next_cursor,
+  });
+  assert.equal(older.items[0].exit_code, 7);
+  assert.equal(older.next_cursor, null);
   assert.ok((await call("list_subagents")).subagents.some((entry) => entry.subagent_id === id));
   await call("send_input", { subagent_id: id, message: "follow up" });
   const followUp = await call("wait_subagent", { subagent_id: id, timeout_seconds: 3 });
   assert.equal(followUp.report, "Report for follow up");
-  console.log("Plugin smoke passed (batch wait, interruption, restart, and continuation).");
+  console.log(
+    "Plugin smoke passed (batch wait, interruption, restart, continuation, and history).",
+  );
 } finally {
   await client?.close();
   await fs.rm(directory, { recursive: true, force: true });

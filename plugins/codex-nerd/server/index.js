@@ -7901,13 +7901,24 @@ function createLogger(options = {}) {
   };
   return make({});
 }
+var silentLogger = {
+  error: () => {
+  },
+  warn: () => {
+  },
+  info: () => {
+  },
+  debug: () => {
+  },
+  child: () => silentLogger
+};
 
 // packages/core/src/prompts.ts
 var SERVER_INSTRUCTIONS = `codex-the-nerd gives you Codex subagents for all execution heavy lifting: codebase search, technical research, implementing features and refactors, fixing bugs, reviewing diffs, writing tests, solving algorithms, and verifying claims.
 
 Workflow:
 1. Call spawn_subagent with a clear, tailored task brief (goal, scope, acceptance criteria or expected output, constraints, and evidence you expect). Use access="read-only" for search, research, review, and verification (safe to parallelize); use access="workspace-write" for edits.
-2. Keep the returned subagent_id. Call wait_subagent for the report (detail="evidence" for command proof) or wait_subagents to poll several tasks together.
+2. Keep the returned subagent_id. Call wait_subagent or wait_subagents for status and final reports. For saved commands or file changes, call get_subagent_history with an explicit limit (1\u2013100).
 3. Gatekeep the result: inspect diffs, cited file:line references, and command evidence; evaluate quality and taste before accepting.
 4. Use send_input to continue or refine a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
 
@@ -7991,6 +8002,57 @@ function extractReport(turn, fallbackItems) {
   }
   return fallback;
 }
+function recordFinalAnswer(turn, item) {
+  const explicit = item.type === "exitedReviewMode" || item.type === "agentMessage" && item.phase === "final_answer";
+  const text = item.type === "exitedReviewMode" ? item.review : item.type === "agentMessage" && (explicit || item.phase == null) ? item.text : null;
+  if (!text?.trim() || !explicit && turn.finalAnswer?.explicit) return false;
+  if (turn.finalAnswer?.text === text && turn.finalAnswer.explicit === explicit) return false;
+  turn.finalAnswer = { text, explicit };
+  return true;
+}
+function publicHistoryItem(item, workspace2) {
+  const times = {
+    started_at: isoFromMs(item.startedAtMs),
+    completed_at: isoFromMs(item.completedAtMs)
+  };
+  switch (item.type) {
+    case "userMessage": {
+      const text = item.content.map((input) => input.type === "text" ? input.text : `[${input.type}]`).join("\n");
+      return { type: "user_message", ...times, text };
+    }
+    case "agentMessage":
+      return {
+        type: "agent_message",
+        ...times,
+        text: item.text,
+        phase: item.phase ?? null
+      };
+    case "exitedReviewMode":
+      return { type: "review_result", ...times, text: item.review };
+    case "commandExecution":
+      return {
+        type: "command",
+        ...times,
+        command: item.command,
+        status: item.status,
+        exit_code: item.exitCode,
+        output: item.aggregatedOutput ?? null
+      };
+    case "fileChange":
+      return {
+        type: "file_change",
+        ...times,
+        status: item.status,
+        changes: item.changes.map((change) => ({
+          path: workspaceRelativePath(change.path, workspace2),
+          kind: patchKindLabel(change.kind),
+          diff: change.diff
+        }))
+      };
+    default:
+      return null;
+  }
+}
 function extractEvidence(turn, fallbackItems) {
   const items = turn?.items?.length ? turn.items : fallbackItems ?? [];
   const evidence = [];
@@ -8036,13 +8098,14 @@ function dedupePaths(changes) {
 function turnStateFromTurn(turn, existing) {
   const startedAt = turn.startedAt != null ? turn.startedAt * 1e3 : existing?.startedAt ?? null;
   const completedAt = turn.completedAt != null ? turn.completedAt * 1e3 : null;
-  return {
+  const state = {
     id: turn.id,
     status: turn.status === "inProgress" ? "inProgress" : turn.status,
     startedAt,
     completedAt,
     durationMs: turn.durationMs,
     report: extractReport(turn) ?? existing?.report ?? null,
+    ...existing?.finalAnswer ? { finalAnswer: existing.finalAnswer } : {},
     error: turn.error?.message ?? existing?.error ?? null,
     items: turn.items.length ? turn.items : existing?.items ?? [],
     itemsView: turn.itemsView,
@@ -8052,6 +8115,12 @@ function turnStateFromTurn(turn, existing) {
     lastStep: existing?.lastStep ?? null,
     warnings: existing?.warnings ?? []
   };
+  const previousItems = existing?.items;
+  const seen = previousItems?.length ? new Set(previousItems.map((item) => item.id)) : void 0;
+  for (const item of turn.items) {
+    if (!seen?.has(item.id)) recordFinalAnswer(state, item);
+  }
+  return state;
 }
 function createTurnState(id2, outputSchema) {
   return {
@@ -8346,6 +8415,17 @@ var SessionManager = class {
       this.activity.delete(listener);
     };
   }
+  liveTask(threadId) {
+    const session = this.sessions.get(threadId);
+    const turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : void 0;
+    if (!turn) return null;
+    const hasFinalAnswer = turn.status === "completed" || turn.finalAnswer?.explicit;
+    return {
+      id: turn.id,
+      state: mapTurnStatus(turn.status),
+      report: turn.status !== "inProgress" && hasFinalAnswer ? turn.finalAnswer?.text ?? null : null
+    };
+  }
   async latestTask(threadId, refresh = false) {
     const session = this.sessions.get(threadId);
     let turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : void 0;
@@ -8378,22 +8458,23 @@ var SessionManager = class {
       progress: turn.lastStep
     };
   }
-  async taskReport(threadId, turnId, workspace2) {
-    let turn = this.sessions.get(threadId)?.turns.get(turnId);
-    if (!turn) {
-      const page = await this.client.listTurns({
+  async historyPage(threadId, workspace2, limit, cursor) {
+    try {
+      const page = await this.client.listItems({
         threadId,
-        limit: 100,
+        limit,
         sortDirection: "desc",
-        itemsView: "summary"
+        ...cursor ? { cursor } : {}
       });
-      const match = page.data.find((candidate) => candidate.id === turnId);
-      if (!match)
-        throw new NerdError("turn_not_found", "The task is no longer in the recent history.");
-      turn = turnStateFromTurn(match);
+      return {
+        items: page.data.slice(0, limit).map(({ item }) => publicHistoryItem(item, workspace2)).filter((item) => item !== null),
+        nextCursor: page.nextCursor
+      };
+    } catch (error2) {
+      if (isMissingThread(error2))
+        throw new NerdError("session_not_found", "The saved Codex thread is unavailable.");
+      throw error2;
     }
-    await this.hydrateTurn(threadId, turn);
-    return this.buildTurnSnapshot(turn, workspace2);
   }
   async startSession(options = {}) {
     const roots = await this.workspaceRoots();
@@ -9345,6 +9426,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
         const turn = params.turn;
         if (!turn) return;
         const existing = session.turns.get(turn.id);
+        if (existing && existing.status !== "inProgress") return;
         const state = turnStateFromTurn(turn, existing);
         if (existing && existing.outputSchema !== void 0 && state.outputSchema === void 0) {
           state.outputSchema = existing.outputSchema;
@@ -9365,6 +9447,10 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
           state.outputSchema = existing.outputSchema;
         }
         session.turns.set(turn.id, state);
+        if (session.lastTurnId && session.lastTurnId !== turn.id && (existing || session.activeTurnId)) {
+          this.resolveWaiters(session.threadId, turn.id);
+          return;
+        }
         session.activeTurnId = null;
         session.lastTurnId = turn.id;
         session.status = "idle";
@@ -9397,6 +9483,9 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
         }
         if (item.type === "agentMessage" && typeof item.text === "string") {
           turn.report = item.text;
+        }
+        if (fullItem?.id && recordFinalAnswer(turn, fullItem) && turn.status !== "inProgress" && session.lastTurnId === turn.id) {
+          for (const listener of this.activity) listener(threadId);
         }
         turn.lastStep = describeItem(item);
         return;
@@ -9608,9 +9697,11 @@ function describeItem(item) {
 }
 
 // packages/core/src/subagents/manager.ts
+import { randomUUID as randomUUID2 } from "node:crypto";
 import fs4 from "node:fs/promises";
 import os3 from "node:os";
 import path6 from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 // packages/core/src/subagents/registry.ts
 import { randomUUID } from "node:crypto";
@@ -9631,10 +9722,13 @@ var SubagentRegistry = class {
       const file = path5.join(this.stateDir, "subagents.sqlite");
       if (!fs3.existsSync(file)) fs3.closeSync(fs3.openSync(file, "a", 384));
       db = new DatabaseSync(file);
-      db.exec("PRAGMA busy_timeout = 2000; BEGIN IMMEDIATE;");
-      const version2 = Number(db.prepare("PRAGMA user_version").get()?.user_version);
-      if (version2 === 0) {
-        db.exec(`
+      db.exec("PRAGMA busy_timeout = 0;");
+      const version2 = () => Number(db?.prepare("PRAGMA user_version").get()?.user_version);
+      if (version2() !== 2) {
+        db.exec("BEGIN IMMEDIATE;");
+        const current = version2();
+        if (current === 0) {
+          db.exec(`
           CREATE TABLE subagents (
             id TEXT PRIMARY KEY, home TEXT NOT NULL, thread TEXT NOT NULL,
             workspace TEXT NOT NULL, title TEXT, access TEXT, created INTEGER NOT NULL,
@@ -9643,19 +9737,26 @@ var SubagentRegistry = class {
             UNIQUE (home, thread)
           );
           CREATE INDEX subagents_by_home ON subagents (home, created DESC, id DESC);
-          PRAGMA user_version = 1;
-        `);
-      } else if (version2 !== 1) {
-        throw new Error(`Unsupported database schema version ${version2}`);
+          `);
+        } else if (current !== 1 && current !== 2) {
+          throw new Error(`Unsupported database schema version ${current}`);
+        }
+        if (current < 2) {
+          db.exec(`
+            ALTER TABLE subagents ADD COLUMN snapshot_dispatch TEXT;
+            ALTER TABLE subagents ADD COLUMN snapshot_turn TEXT;
+            ALTER TABLE subagents ADD COLUMN snapshot_state TEXT;
+            ALTER TABLE subagents ADD COLUMN snapshot_report TEXT;
+            PRAGMA user_version = 2;
+          `);
+        }
+        db.exec("COMMIT");
       }
-      db.exec("COMMIT");
       this.db = db;
     } catch (error2) {
       db?.close();
-      throw new NerdError("state_store_error", "Could not open the subagent database.", {
-        hint: "Check CODEX_NERD_STATE_DIR and its write permissions, or retry if the database is busy.",
-        details: error2 instanceof Error ? error2.message : String(error2)
-      });
+      if (registryBusy(error2)) throw error2;
+      throw registryError(error2);
     }
   }
   close() {
@@ -9687,7 +9788,7 @@ var SubagentRegistry = class {
     const anchor = cursor ? decodeCursor(cursor, home, workspace2) : null;
     const prefix = workspace2.endsWith(path5.sep) ? workspace2 : `${workspace2}${path5.sep}`;
     const query = this.database().prepare(`
-      SELECT * FROM subagents WHERE home = ?
+    SELECT id, title, workspace, created FROM subagents WHERE home = ?
         AND (workspace = ? OR substr(workspace, 1, length(?)) = ?)
         AND (? IS NULL OR (created, id) < (?, ?))
       ORDER BY created DESC, id DESC LIMIT ?
@@ -9721,6 +9822,31 @@ var SubagentRegistry = class {
   acknowledge(record2) {
     this.database().prepare("UPDATE subagents SET uncertain = 0 WHERE id = ? AND dispatch = ?").run(record2.id, record2.dispatch);
   }
+  saveSnapshot(record2, task) {
+    this.database().prepare(`
+      UPDATE subagents
+      SET snapshot_dispatch = ?, snapshot_turn = ?, snapshot_state = ?,
+          snapshot_report = CASE WHEN snapshot_dispatch = ? AND snapshot_turn = ?
+                                 THEN COALESCE(?, snapshot_report) ELSE ? END,
+          uncertain = 0
+      WHERE id = ? AND dispatch = ?
+        AND (snapshot_dispatch IS NOT ? OR
+             (snapshot_turn = ? AND (snapshot_state = 'running' OR ? <> 'running')))
+    `).run(
+      record2.dispatch,
+      task.id,
+      task.state,
+      record2.dispatch,
+      task.id,
+      task.report,
+      task.report,
+      record2.id,
+      record2.dispatch,
+      record2.dispatch,
+      task.id,
+      task.state
+    );
+  }
   release(record2) {
     this.database().prepare(`
       UPDATE subagents SET owner = NULL, dispatch = NULL, baseline = NULL, uncertain = 0
@@ -9732,6 +9858,17 @@ var SubagentRegistry = class {
     return this.db;
   }
 };
+function registryBusy(error2) {
+  if (typeof error2 !== "object" || error2 === null || !("errcode" in error2)) return false;
+  const code = typeof error2.errcode === "number" ? error2.errcode & 255 : 0;
+  return code === 5 || code === 6;
+}
+function registryError(error2) {
+  return new NerdError("state_store_error", "Could not access the subagent database.", {
+    hint: "Check CODEX_NERD_STATE_DIR and its write permissions, or retry if the database is busy.",
+    details: error2 instanceof Error ? error2.message : String(error2)
+  });
+}
 function decodeCursor(cursor, home, workspace2) {
   try {
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString());
@@ -9748,31 +9885,57 @@ function decodeCursor(cursor, home, workspace2) {
 
 // packages/core/src/subagents/manager.ts
 var MAX_BATCH = 20;
+var HISTORY_MAX = 100;
 var POLL_MS = 500;
-var REPORT_LIMIT = 8e3;
-var PATH_LIMIT = 50;
+var LOCK_RETRY_MS = 25;
+var STORE_TIMEOUT_MS = 2e3;
+var HISTORY_CURSORS_MAX = 1024;
 var UNCERTAIN_CODES = /* @__PURE__ */ new Set(["timeout", "codex_crashed", "cancelled", "internal"]);
 var SubagentManager = class {
-  constructor(config2, sessions) {
+  constructor(config2, sessions, logger = silentLogger) {
     this.sessions = sessions;
+    this.logger = logger;
     this.registry = new SubagentRegistry(config2.stateDir);
     this.home = path6.resolve(
       config2.codexHome ?? process.env.CODEX_HOME?.trim() ?? path6.join(os3.homedir(), ".codex")
     );
+    this.unsubscribe = this.sessions.onTaskActivity((thread) => {
+      if (thread) {
+        const record2 = this.owned.get(thread);
+        if (record2) this.capture(record2);
+      } else {
+        for (const record2 of this.owned.values()) {
+          if (this.snapshots.get(record2.id)?.state === "running")
+            this.snapshots.set(record2.id, lostTask(record2.id));
+        }
+      }
+    });
   }
   registry;
   submissions = /* @__PURE__ */ new Set();
   owned = /* @__PURE__ */ new Map();
+  snapshots = /* @__PURE__ */ new Map();
+  live = /* @__PURE__ */ new Map();
+  pendingWrites = /* @__PURE__ */ new Set();
+  cursors = /* @__PURE__ */ new Map();
+  unsubscribe;
   home;
-  checkState() {
-    this.registry.open();
+  closed = false;
+  async checkState() {
+    await this.withRegistry(() => this.registry.open());
   }
   async shutdown() {
+    if (this.closed) return;
     try {
       await this.sessions.shutdown();
     } finally {
+      this.closed = true;
+      this.unsubscribe();
       try {
-        for (const record2 of this.owned.values()) this.registry.release(record2);
+        await Promise.allSettled(this.pendingWrites);
+        await this.withRegistry(() => {
+          for (const record2 of this.owned.values()) this.registry.release(record2);
+        });
       } finally {
         this.registry.close();
       }
@@ -9780,7 +9943,7 @@ var SubagentManager = class {
   }
   async spawn(options) {
     const workspace2 = await this.sessions.taskWorkspace(options.workspace);
-    this.checkState();
+    await this.checkState();
     const home = await this.codexHome();
     const session = await this.sessions.startSession({
       workspace: workspace2,
@@ -9788,14 +9951,17 @@ var SubagentManager = class {
       ...options.model ? { model: options.model } : {},
       sandbox: options.access ?? "workspace-write"
     });
-    const { record: record2 } = this.registry.register({
-      home,
-      thread: session.session_id,
-      workspace: workspace2,
-      title: options.title ?? null,
-      access: options.access ?? "workspace-write",
-      created: Date.now()
-    });
+    const { record: record2 } = await this.withRegistry(
+      () => this.registry.register({
+        home,
+        thread: session.session_id,
+        workspace: workspace2,
+        title: options.title ?? null,
+        access: options.access ?? "workspace-write",
+        created: Date.now()
+      })
+    );
+    this.snapshots.set(record2.id, { subagent_id: record2.id, state: "idle" });
     try {
       const result2 = await this.submit(record2, options.task, true);
       return {
@@ -9842,26 +10008,44 @@ var SubagentManager = class {
   }
   async wait(id2, options) {
     const [entry] = await this.observe([id2], options);
-    if (!entry) throw new NerdError("internal", "Missing observation.");
-    if (!entry.record || !entry.task || !terminal(entry.status) || options.signal?.aborted)
-      return entry.status;
-    const { record: record2, task } = entry;
-    try {
-      const output = await this.sessions.taskReport(record2.thread, task.id, record2.workspace);
-      return { ...entry.status, ...boundedOutput(output, options.evidence) };
-    } catch {
-      return { ...entry.status, truncated: ["history"] };
-    }
+    return entry ?? timedOut(id2);
   }
   async waitMany(ids, options) {
     if (ids.length < 1 || ids.length > MAX_BATCH || new Set(ids).size !== ids.length) {
       throw new NerdError("invalid_input", `Provide 1\u2013${MAX_BATCH} distinct subagent IDs.`);
     }
-    return { results: (await this.observe(ids, options)).map((entry) => entry.status) };
+    return { results: await this.observe(ids, options) };
+  }
+  async history(id2, limit, cursor) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > HISTORY_MAX) {
+      throw new NerdError("invalid_input", `Provide a history limit from 1 to ${HISTORY_MAX}.`);
+    }
+    const anchor = cursor ? this.cursors.get(cursor) : void 0;
+    if (cursor !== void 0 && anchor?.id !== id2) {
+      throw new NerdError("invalid_input", "Invalid history cursor. Start a new history query.");
+    }
+    const record2 = await this.requireRecord(id2);
+    const page = await this.sessions.historyPage(
+      record2.thread,
+      record2.workspace,
+      limit,
+      anchor?.cursor
+    );
+    let nextCursor = null;
+    if (page.nextCursor) {
+      nextCursor = randomUUID2();
+      this.cursors.set(nextCursor, { id: id2, cursor: page.nextCursor });
+      if (this.cursors.size > HISTORY_CURSORS_MAX) {
+        const oldest = this.cursors.keys().next();
+        if (!oldest.done) this.cursors.delete(oldest.value);
+      }
+    }
+    return { items: page.items, next_cursor: nextCursor };
   }
   async list(workspaceArg, limit = 20, cursor) {
     const workspace2 = await this.sessions.taskWorkspace(workspaceArg, false);
-    const page = this.registry.list(await this.codexHome(), workspace2, limit, cursor);
+    const home = await this.codexHome();
+    const page = await this.withRegistry(() => this.registry.list(home, workspace2, limit, cursor));
     return {
       subagents: page.records.map((record2) => ({
         subagent_id: record2.id,
@@ -9874,7 +10058,7 @@ var SubagentManager = class {
   }
   async migrate() {
     const home = await this.codexHome();
-    this.checkState();
+    await this.checkState();
     let imported = 0;
     let existing = 0;
     let cursor;
@@ -9884,14 +10068,16 @@ var SubagentManager = class {
       for (const thread of page.data) {
         if (thread.threadSource !== THREAD_SOURCE || thread.ephemeral) continue;
         const workspace2 = await fs4.realpath(thread.cwd).catch(() => path6.resolve(thread.cwd));
-        const saved = this.registry.register({
-          home,
-          thread: thread.id,
-          workspace: workspace2,
-          title: thread.name ?? null,
-          access: null,
-          created: thread.createdAt * 1e3
-        });
+        const saved = await this.withRegistry(
+          () => this.registry.register({
+            home,
+            thread: thread.id,
+            workspace: workspace2,
+            title: thread.name ?? null,
+            access: null,
+            created: thread.createdAt * 1e3
+          })
+        );
         if (saved.inserted) imported++;
         else existing++;
       }
@@ -9909,7 +10095,8 @@ var SubagentManager = class {
     return fs4.realpath(this.home).catch(() => this.home);
   }
   async requireRecord(id2) {
-    const record2 = this.registry.get(await this.codexHome(), id2);
+    const home = await this.codexHome();
+    const record2 = await this.withRegistry(() => this.registry.get(home, id2));
     if (!record2)
       throw new NerdError(
         "subagent_not_found",
@@ -9930,7 +10117,8 @@ var SubagentManager = class {
       record2.thread,
       fresh || record2.uncertain === 1 || record2.owner !== process.pid
     );
-    if (record2.uncertain && task && task.id !== record2.baseline) this.registry.acknowledge(record2);
+    if (record2.uncertain && task && task.id !== record2.baseline)
+      await this.withRegistry(() => this.registry.acknowledge(record2));
     return task;
   }
   async submit(record2, message, newThread = false) {
@@ -9950,13 +10138,16 @@ var SubagentManager = class {
           "turn_conflict",
           "A task is already running. Wait, steer, or interrupt it."
         );
-      const claim = this.registry.claim(record2, latest?.id ?? null);
+      const claim = await this.withRegistry(() => this.registry.claim(record2, latest?.id ?? null));
       if (!claim)
         throw new NerdError(
           "turn_conflict",
           "A concurrent submission changed this subagent. Check its status and retry."
         );
-      this.owned.set(record2.id, claim);
+      const previous = this.snapshots.get(record2.id);
+      this.owned.set(record2.thread, claim);
+      this.live.delete(record2.id);
+      this.snapshots.set(record2.id, { subagent_id: record2.id, state: "running" });
       try {
         await this.sessions.sendTask(record2.thread, {
           task: message,
@@ -9970,101 +10161,132 @@ var SubagentManager = class {
             "Codex did not confirm the task. Wait on this subagent before retrying."
           );
         }
-        this.registry.release(claim);
-        this.owned.delete(record2.id);
+        await this.withRegistry(() => this.registry.release(claim));
+        this.owned.delete(record2.thread);
+        this.live.delete(record2.id);
+        this.snapshots.set(record2.id, previous ?? savedStatus(record2));
         throw error2;
       }
-      this.registry.acknowledge(claim);
       return { subagent_id: record2.id, state: "running" };
     } finally {
       this.submissions.delete(record2.id);
     }
   }
+  capture(record2) {
+    const task = this.sessions.liveTask(record2.thread);
+    if (!task || task.id === record2.baseline) return;
+    const previous = this.live.get(record2.id);
+    if (previous?.dispatch === record2.dispatch) {
+      if (previous.task.id !== task.id) return;
+      if (previous.task.state === task.state && previous.task.report === task.report) return;
+    }
+    this.live.set(record2.id, { dispatch: record2.dispatch, task });
+    this.snapshots.set(record2.id, reportStatus(record2.id, task.state, task.report));
+    const writing = this.withRegistry(() => {
+      if (this.live.get(record2.id)?.task === task) this.registry.saveSnapshot(record2, task);
+    }).catch((error2) => {
+      this.logger.warn("Could not save latest subagent result", {
+        id: record2.id,
+        error: String(error2)
+      });
+    });
+    this.pendingWrites.add(writing);
+    void writing.then(() => this.pendingWrites.delete(writing));
+  }
+  async withRegistry(operation) {
+    const deadline = performance.now() + STORE_TIMEOUT_MS;
+    while (true) {
+      try {
+        return operation();
+      } catch (error2) {
+        if (error2 instanceof NerdError) throw error2;
+        const remaining = deadline - performance.now();
+        if (!registryBusy(error2) || remaining <= 0) throw registryError(error2);
+        await delay(Math.min(LOCK_RETRY_MS, remaining));
+      }
+    }
+  }
   async observe(ids, options) {
-    const deadline = Date.now() + options.timeout * 1e3;
-    const home = await this.codexHome();
-    const records = ids.map((id2) => this.registry.get(home, id2));
-    const threads = new Set(records.map((record2) => record2?.thread));
-    let revision = 0;
+    const deadline = performance.now() + options.timeout * 1e3;
+    const cancelled = () => ids.map((id2) => ({ subagent_id: id2, state: "cancelled" }));
+    const cached2 = (id2) => this.snapshots.get(id2) ?? timedOut(id2);
+    if (options.signal?.aborted) return cancelled();
+    if (options.timeout === 0) return ids.map(cached2);
+    const budget = new AbortController();
+    const abort = () => budget.abort();
+    options.signal?.addEventListener("abort", abort, { once: true });
+    const timer = setTimeout(abort, Math.max(0, deadline - performance.now()));
+    const snapshots = ids.map(cached2);
+    const threads = /* @__PURE__ */ new Set();
+    const watchedIds = new Set(ids);
     let wake;
     const cleanup = this.sessions.onTaskActivity((thread) => {
-      if (!thread || threads.has(thread)) {
-        revision++;
-        wake?.();
-      }
+      const owned = thread ? this.owned.get(thread) : void 0;
+      if (!thread || threads.has(thread) || owned && watchedIds.has(owned.id)) wake?.();
     });
-    const aborted2 = () => wake?.();
-    options.signal?.addEventListener("abort", aborted2);
-    const snapshots = ids.map((id2, index) => ({
-      status: records[index] ? unavailable(id2, new NerdError("timeout", "Status did not arrive before the deadline.")) : unavailable(id2, new NerdError("subagent_not_found", "Subagent not found."))
-    }));
-    const cancelled = () => ids.map((id2) => ({ status: { subagent_id: id2, state: "cancelled" } }));
     try {
-      while (true) {
-        if (options.signal?.aborted) return cancelled();
-        const observedRevision = revision;
-        const lookup = mapLimited(ids, 4, async (id2, index) => {
-          if (options.signal?.aborted || options.timeout > 0 && Date.now() >= deadline) return;
-          const record2 = records[index];
-          if (!record2) return;
+      const home = await interruptible(this.codexHome(), budget.signal);
+      if (home === void 0) return options.signal?.aborted ? cancelled() : ids.map(cached2);
+      while (!budget.signal.aborted && !this.closed && performance.now() < deadline) {
+        let locked = false;
+        let finished = false;
+        for (const [index, id2] of ids.entries()) {
+          if (budget.signal.aborted || performance.now() >= deadline) break;
           try {
-            const current = this.registry.get(home, id2) ?? record2;
-            const task = await this.task(current);
-            const pending = current.dispatch && (!task || task.id === current.baseline) && ownerAlive(current.owner);
-            snapshots[index] = {
-              status: pending ? {
-                subagent_id: id2,
-                state: "running",
-                progress: "Waiting for Codex to confirm task submission."
-              } : status(id2, task),
-              record: record2,
-              task
-            };
+            const record2 = this.registry.get(home, id2);
+            if (record2) threads.add(record2.thread);
+            const owner = record2 ? this.owned.get(record2.thread) : void 0;
+            const local = owner && owner.dispatch === record2?.dispatch ? this.snapshots.get(id2) : void 0;
+            const entry = local ?? (record2 ? savedStatus(record2) : unknownSubagent(id2));
+            snapshots[index] = entry;
+            if (record2) this.snapshots.set(id2, entry);
+            if (terminal(entry)) finished = true;
           } catch (error2) {
-            snapshots[index] = { status: unavailable(id2, error2) };
+            if (registryBusy(error2)) {
+              locked = true;
+              snapshots[index] = cached2(id2);
+              if (terminal(snapshots[index])) finished = true;
+            } else {
+              snapshots[index] = unavailable(
+                id2,
+                error2 instanceof NerdError ? error2 : registryError(error2)
+              );
+            }
           }
-        });
-        await until(lookup, options.timeout > 0 ? deadline : null, options.signal);
-        if (options.signal?.aborted) return cancelled();
-        if (snapshots.some((entry) => terminal(entry.status)) || !snapshots.some((entry) => entry.status.state === "running") || Date.now() >= deadline)
-          return [...snapshots];
-        if (revision !== observedRevision) continue;
+        }
+        if (finished || !locked && !snapshots.some((entry) => entry.state === "running")) break;
+        const remaining = deadline - performance.now();
+        if (remaining <= 0 || budget.signal.aborted) break;
         await new Promise((resolve) => {
-          const timer = setTimeout(
+          const poll = setTimeout(
             () => wake?.(),
-            Math.min(POLL_MS, Math.max(0, deadline - Date.now()))
+            Math.min(locked ? LOCK_RETRY_MS : POLL_MS, remaining)
           );
           wake = () => {
-            clearTimeout(timer);
+            clearTimeout(poll);
             wake = void 0;
+            budget.signal.removeEventListener("abort", onStop);
             resolve();
           };
-          if (options.signal?.aborted || revision !== observedRevision) wake();
+          const onStop = wake;
+          budget.signal.addEventListener("abort", onStop, { once: true });
         });
       }
+      return options.signal?.aborted ? cancelled() : snapshots;
     } finally {
-      options.signal?.removeEventListener("abort", aborted2);
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", abort);
       cleanup();
     }
   }
 };
-async function until(work, deadline, signal) {
-  let timer;
-  let abort;
-  try {
-    await Promise.race([
-      work,
-      new Promise((resolve) => {
-        if (deadline !== null) timer = setTimeout(resolve, Math.max(0, deadline - Date.now()));
-        abort = resolve;
-        signal?.addEventListener("abort", abort, { once: true });
-        if (signal?.aborted) resolve();
-      })
-    ]);
-  } finally {
-    clearTimeout(timer);
-    if (abort) signal?.removeEventListener("abort", abort);
-  }
+async function interruptible(work, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => resolve(void 0);
+    signal.addEventListener("abort", abort, { once: true });
+    void work.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+    if (signal.aborted) abort();
+  });
 }
 function ownerAlive(pid) {
   if (!pid) return false;
@@ -10079,11 +10301,39 @@ function terminal(entry) {
   return entry.state === "completed" || entry.state === "failed" || entry.state === "interrupted";
 }
 function status(id2, task) {
+  return { subagent_id: id2, state: task?.state ?? "idle" };
+}
+function reportStatus(id2, state, report) {
+  return { subagent_id: id2, state, ...report !== null && state !== "running" ? { report } : {} };
+}
+function savedStatus(record2) {
+  if (record2.dispatch && record2.dispatch !== record2.snapshot_dispatch) {
+    return ownerAlive(record2.owner) ? { subagent_id: record2.id, state: "running" } : lostTask(record2.id);
+  }
+  if (!record2.snapshot_state || record2.snapshot_state === "running" && !ownerAlive(record2.owner)) {
+    return lostTask(record2.id);
+  }
+  return reportStatus(record2.id, record2.snapshot_state, record2.snapshot_report);
+}
+function lostTask(id2) {
   return {
     subagent_id: id2,
-    state: task?.state ?? "idle",
-    ...task?.state === "running" ? { progress: task.progress?.slice(0, 300) ?? "Codex is working." } : {}
+    state: "unavailable",
+    error: {
+      code: "unavailable",
+      message: "No current result is available. Use get_subagent_history to inspect saved records."
+    }
   };
+}
+function timedOut(id2) {
+  return {
+    subagent_id: id2,
+    state: "unavailable",
+    error: { code: "timeout", message: "No status became available within the wait budget." }
+  };
+}
+function unknownSubagent(id2) {
+  return unavailable(id2, new NerdError("subagent_not_found", "Subagent not found."));
 }
 function unavailable(id2, error2) {
   return { subagent_id: id2, state: "unavailable", error: publicError(error2) };
@@ -10121,42 +10371,6 @@ function publicError(error2) {
     default:
       return { code, message: hint ? `${message} ${hint}` : message };
   }
-}
-function boundedOutput(output, detail) {
-  const failed = output.evidence.filter(
-    (entry) => entry.status === "failed" || entry.exit_code !== null && entry.exit_code !== 0
-  );
-  const failures = new Set(failed);
-  const commands = detail ? [...failed, ...output.evidence.filter((entry) => !failures.has(entry))] : failed;
-  const commandLimit = detail ? 20 : 5;
-  const truncated = [];
-  if (output.incomplete) truncated.push("history");
-  if ((output.report?.length ?? 0) > REPORT_LIMIT) truncated.push("report");
-  if (output.changed_files.length > PATH_LIMIT) truncated.push("changed_files");
-  const selected = commands.slice(0, commandLimit);
-  if (commands.length > commandLimit || selected.some((entry) => entry.command.length > 300))
-    truncated.push("commands");
-  return {
-    ...output.report ? { report: output.report.slice(0, REPORT_LIMIT) } : {},
-    changed_files: output.changed_files.slice(0, PATH_LIMIT),
-    commands: selected.map((entry) => ({
-      command: entry.command.slice(0, 300),
-      exit_code: entry.exit_code,
-      status: entry.status
-    })),
-    ...truncated.length ? { truncated } : {}
-  };
-}
-async function mapLimited(values, limit, read) {
-  let index = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(values.length, limit) }, async () => {
-      while (index < values.length) {
-        const current = index++;
-        await read(values[current], current);
-      }
-    })
-  );
 }
 
 // node_modules/.pnpm/@modelcontextprotocol+sdk@1.32.2_zod@3.25.76/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
@@ -16359,7 +16573,7 @@ ${stderr}`.trim();
   const manager = new SessionManager({ config: config2, logger, clientVersion: version2 });
   const subagents = new SubagentManager(config2, manager);
   try {
-    subagents.checkState();
+    await subagents.checkState();
     checks.push({ name: "state_dir", status: "ok", detail: config2.stateDir });
   } catch (error2) {
     const nerdError = asNerdError(error2);
@@ -24612,10 +24826,35 @@ var statusShape = {
     "unavailable",
     "cancelled"
   ]),
-  progress: external_exports.string().optional(),
   error: errorShape.optional()
 };
 var status2 = external_exports.object(statusShape);
+var waitShape = { ...statusShape, report: external_exports.string().optional() };
+var historyTimes = { started_at: external_exports.string().nullable(), completed_at: external_exports.string().nullable() };
+var historyItem = external_exports.discriminatedUnion("type", [
+  external_exports.object({ type: external_exports.literal("user_message"), ...historyTimes, text: external_exports.string() }),
+  external_exports.object({
+    type: external_exports.literal("agent_message"),
+    ...historyTimes,
+    text: external_exports.string(),
+    phase: external_exports.string().nullable()
+  }),
+  external_exports.object({ type: external_exports.literal("review_result"), ...historyTimes, text: external_exports.string() }),
+  external_exports.object({
+    type: external_exports.literal("command"),
+    ...historyTimes,
+    command: external_exports.string(),
+    status: external_exports.string(),
+    exit_code: external_exports.number().nullable(),
+    output: external_exports.string().nullable()
+  }),
+  external_exports.object({
+    type: external_exports.literal("file_change"),
+    ...historyTimes,
+    status: external_exports.string(),
+    changes: external_exports.array(external_exports.object({ path: external_exports.string(), kind: external_exports.string(), diff: external_exports.string() }))
+  })
+]);
 var readonly2 = { readOnlyHint: true, idempotentHint: true };
 var writes = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 function result(data, text, isError = false) {
@@ -24626,8 +24865,13 @@ function result(data, text, isError = false) {
   };
 }
 function renderStatus(entry) {
-  const detail = entry.error?.message ?? entry.progress;
+  const detail = entry.error?.message;
   return `${entry.subagent_id} ${entry.state}${detail ? ` \u2014 ${detail}` : ""}`;
+}
+function renderReport(entry) {
+  return entry.report === void 0 ? renderStatus(entry) : `${renderStatus(entry)}
+
+${entry.report}`;
 }
 function registerTools({
   server,
@@ -24689,57 +24933,31 @@ function registerTools({
   server.registerTool(
     "wait_subagent",
     {
-      description: "Wait for the latest subagent task and read its report. Use timeout_seconds=0 to check immediately. A running task can be queried again.",
+      description: "Wait for the latest subagent task and return its final report when available. Use timeout_seconds=0 to read the in-memory status immediately.",
       inputSchema: {
         subagent_id: id,
-        timeout_seconds: timeout.default(Math.min(30, config2.waitMaxSeconds)),
-        detail: external_exports.enum(["report", "evidence"]).default("report")
+        timeout_seconds: timeout.default(Math.min(30, config2.waitMaxSeconds))
       },
-      outputSchema: {
-        ...statusShape,
-        report: external_exports.string().optional(),
-        changed_files: external_exports.array(external_exports.string()).optional(),
-        commands: external_exports.array(
-          external_exports.object({ command: external_exports.string(), exit_code: external_exports.number().nullable(), status: external_exports.string() })
-        ).optional(),
-        truncated: external_exports.array(external_exports.string()).optional()
-      },
+      outputSchema: waitShape,
       annotations: readonly2
     },
     (args, extra) => respond(
       () => manager.wait(args.subagent_id, {
         timeout: args.timeout_seconds,
-        signal: extra.signal,
-        evidence: args.detail === "evidence"
+        signal: extra.signal
       }),
-      (data) => {
-        const lines = [renderStatus(data)];
-        if (data.report) lines.push("", data.report);
-        if (data.changed_files?.length)
-          lines.push("", "Changed files", ...data.changed_files.map((file) => `- ${file}`));
-        if (data.commands?.length)
-          lines.push(
-            "",
-            "Command evidence",
-            ...data.commands.map(
-              (entry) => `- ${entry.command} (${entry.status}, exit ${entry.exit_code ?? "unknown"})`
-            )
-          );
-        if (data.truncated?.length)
-          lines.push("", `Incomplete fields \u2014 ${data.truncated.join(", ")}`);
-        return lines.join("\n");
-      }
+      renderReport
     )
   );
   server.registerTool(
     "wait_subagents",
     {
-      description: "Poll up to 20 subagents in input order. A positive timeout waits until any task finishes or the shared deadline expires. Use wait_subagent for reports.",
+      description: "Read status and available final reports for up to 20 subagents in input order. A positive timeout waits until any task finishes or the shared deadline expires.",
       inputSchema: {
         subagent_ids: external_exports.array(id).min(1).max(MAX_BATCH),
         timeout_seconds: timeout.default(0)
       },
-      outputSchema: { results: external_exports.array(status2) },
+      outputSchema: { results: external_exports.array(external_exports.object(waitShape)) },
       annotations: readonly2
     },
     (args, extra) => respond(
@@ -24747,7 +24965,27 @@ function registerTools({
         timeout: args.timeout_seconds,
         signal: extra.signal
       }),
-      ({ results }) => results.map(renderStatus).join("\n")
+      ({ results }) => results.map(renderReport).join("\n\n")
+    )
+  );
+  server.registerTool(
+    "get_subagent_history",
+    {
+      description: "Read one bounded page of a subagent's saved messages, commands, and file changes, newest first. Supply a limit on every call and pass next_cursor to read older records.",
+      inputSchema: {
+        subagent_id: id,
+        limit: external_exports.number().int().min(1).max(HISTORY_MAX),
+        cursor: external_exports.string().uuid().optional()
+      },
+      outputSchema: {
+        items: external_exports.array(historyItem),
+        next_cursor: external_exports.string().nullable()
+      },
+      annotations: readonly2
+    },
+    (args) => respond(
+      () => manager.history(args.subagent_id, args.limit, args.cursor),
+      (data) => JSON.stringify(data, null, 2)
     )
   );
   server.registerTool(
@@ -24832,7 +25070,7 @@ function createNerdServer(options = {}) {
       }
     }
   });
-  const manager = options.manager ?? new SubagentManager(config2, sessions);
+  const manager = options.manager ?? new SubagentManager(config2, sessions, logger);
   registerTools({ server, manager, config: config2, logger });
   return { server, manager, config: config2, logger };
 }
@@ -24853,7 +25091,7 @@ Environment:
   CODEX_NERD_DEFAULT_MODEL      Default model id (default: gpt-6.2-sol)
   CODEX_NERD_ALLOW_DANGER=1     Allow danger-full-access sessions
   CODEX_NERD_LOG                error|warn|info|debug (default: warn)
-  CODEX_NERD_WAIT_MAX_SECONDS   Max wait_for_turn timeout (default: 300)
+  CODEX_NERD_WAIT_MAX_SECONDS   Max subagent wait timeout (default: 300)
 `;
 async function runMcp() {
   const config2 = loadConfig();

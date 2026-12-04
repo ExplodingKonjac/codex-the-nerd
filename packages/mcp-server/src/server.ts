@@ -66,7 +66,7 @@ export function createNerdServer(options: CreateNerdServerOptions = {}): NerdSer
       },
     });
 
-  const manager = options.manager ?? new SubagentManager(config, sessions);
+  const manager = options.manager ?? new SubagentManager(config, sessions, logger);
   registerTools({ server, manager, config, logger });
 
   return { server, manager, config, logger };

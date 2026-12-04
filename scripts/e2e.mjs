@@ -58,7 +58,7 @@ try {
   const subagent_id = started.subagent_id;
   let result;
   for (let attempt = 0; attempt < 8; attempt++) {
-    result = await call("wait_subagent", { subagent_id, timeout_seconds: 30, detail: "evidence" });
+    result = await call("wait_subagent", { subagent_id, timeout_seconds: 30 });
     if (result.state !== "running") break;
   }
   assert.equal(result?.state, "completed", JSON.stringify(result));

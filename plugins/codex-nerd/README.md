@@ -5,7 +5,7 @@ Offload execution heavy lifting — search, research, coding, debugging, review,
 ## What it provides
 
 - A bundled stdio server with `spawn_subagent`, `send_input`, `wait_subagent`,
-  `wait_subagents`, `interrupt_subagent`, and `list_subagents`.
+  `wait_subagents`, `get_subagent_history`, `interrupt_subagent`, and `list_subagents`.
 - The unified `use-codex-the-nerd` skill covering search, research, implementation, debugging, code review, verification, and algorithms.
 - An Antigravity `model_decision` delegation rule.
 - Astra/Sol/Terra routing in the server instructions.

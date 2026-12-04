@@ -1,4 +1,5 @@
 import {
+  HISTORY_MAX,
   type Logger,
   MAX_BATCH,
   type NerdConfig,
@@ -32,10 +33,35 @@ const statusShape = {
     "unavailable",
     "cancelled",
   ]),
-  progress: z.string().optional(),
   error: errorShape.optional(),
 };
 const status = z.object(statusShape);
+const waitShape = { ...statusShape, report: z.string().optional() };
+const historyTimes = { started_at: z.string().nullable(), completed_at: z.string().nullable() };
+const historyItem = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("user_message"), ...historyTimes, text: z.string() }),
+  z.object({
+    type: z.literal("agent_message"),
+    ...historyTimes,
+    text: z.string(),
+    phase: z.string().nullable(),
+  }),
+  z.object({ type: z.literal("review_result"), ...historyTimes, text: z.string() }),
+  z.object({
+    type: z.literal("command"),
+    ...historyTimes,
+    command: z.string(),
+    status: z.string(),
+    exit_code: z.number().nullable(),
+    output: z.string().nullable(),
+  }),
+  z.object({
+    type: z.literal("file_change"),
+    ...historyTimes,
+    status: z.string(),
+    changes: z.array(z.object({ path: z.string(), kind: z.string(), diff: z.string() })),
+  }),
+]);
 const readonly = { readOnlyHint: true, idempotentHint: true };
 const writes = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 
@@ -48,8 +74,14 @@ function result(data: Record<string, unknown>, text: string, isError = false) {
 }
 
 function renderStatus(entry: z.infer<typeof status>): string {
-  const detail = entry.error?.message ?? entry.progress;
+  const detail = entry.error?.message;
   return `${entry.subagent_id} ${entry.state}${detail ? ` — ${detail}` : ""}`;
+}
+
+function renderReport(entry: z.infer<z.ZodObject<typeof waitShape>>): string {
+  return entry.report === undefined
+    ? renderStatus(entry)
+    : `${renderStatus(entry)}\n\n${entry.report}`;
 }
 
 export function registerTools({
@@ -133,23 +165,12 @@ export function registerTools({
     "wait_subagent",
     {
       description:
-        "Wait for the latest subagent task and read its report. Use timeout_seconds=0 to check immediately. A running task can be queried again.",
+        "Wait for the latest subagent task and return its final report when available. Use timeout_seconds=0 to read the in-memory status immediately.",
       inputSchema: {
         subagent_id: id,
         timeout_seconds: timeout.default(Math.min(30, config.waitMaxSeconds)),
-        detail: z.enum(["report", "evidence"]).default("report"),
       },
-      outputSchema: {
-        ...statusShape,
-        report: z.string().optional(),
-        changed_files: z.array(z.string()).optional(),
-        commands: z
-          .array(
-            z.object({ command: z.string(), exit_code: z.number().nullable(), status: z.string() }),
-          )
-          .optional(),
-        truncated: z.array(z.string()).optional(),
-      },
+      outputSchema: waitShape,
       annotations: readonly,
     },
     (args, extra) =>
@@ -158,26 +179,8 @@ export function registerTools({
           manager.wait(args.subagent_id, {
             timeout: args.timeout_seconds,
             signal: extra.signal,
-            evidence: args.detail === "evidence",
           }),
-        (data) => {
-          const lines = [renderStatus(data)];
-          if (data.report) lines.push("", data.report);
-          if (data.changed_files?.length)
-            lines.push("", "Changed files", ...data.changed_files.map((file) => `- ${file}`));
-          if (data.commands?.length)
-            lines.push(
-              "",
-              "Command evidence",
-              ...data.commands.map(
-                (entry) =>
-                  `- ${entry.command} (${entry.status}, exit ${entry.exit_code ?? "unknown"})`,
-              ),
-            );
-          if (data.truncated?.length)
-            lines.push("", `Incomplete fields — ${data.truncated.join(", ")}`);
-          return lines.join("\n");
-        },
+        renderReport,
       ),
   );
 
@@ -185,12 +188,12 @@ export function registerTools({
     "wait_subagents",
     {
       description:
-        "Poll up to 20 subagents in input order. A positive timeout waits until any task finishes or the shared deadline expires. Use wait_subagent for reports.",
+        "Read status and available final reports for up to 20 subagents in input order. A positive timeout waits until any task finishes or the shared deadline expires.",
       inputSchema: {
         subagent_ids: z.array(id).min(1).max(MAX_BATCH),
         timeout_seconds: timeout.default(0),
       },
-      outputSchema: { results: z.array(status) },
+      outputSchema: { results: z.array(z.object(waitShape)) },
       annotations: readonly,
     },
     (args, extra) =>
@@ -200,7 +203,30 @@ export function registerTools({
             timeout: args.timeout_seconds,
             signal: extra.signal,
           }),
-        ({ results }) => results.map(renderStatus).join("\n"),
+        ({ results }) => results.map(renderReport).join("\n\n"),
+      ),
+  );
+
+  server.registerTool(
+    "get_subagent_history",
+    {
+      description:
+        "Read one bounded page of a subagent's saved messages, commands, and file changes, newest first. Supply a limit on every call and pass next_cursor to read older records.",
+      inputSchema: {
+        subagent_id: id,
+        limit: z.number().int().min(1).max(HISTORY_MAX),
+        cursor: z.string().uuid().optional(),
+      },
+      outputSchema: {
+        items: z.array(historyItem),
+        next_cursor: z.string().nullable(),
+      },
+      annotations: readonly,
+    },
+    (args) =>
+      respond(
+        () => manager.history(args.subagent_id, args.limit, args.cursor),
+        (data) => JSON.stringify(data, null, 2),
       ),
   );
 

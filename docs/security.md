@@ -66,7 +66,8 @@ policy explicit, narrow the scope, or run it interactively in Codex.
   `CODEX_NERD_LOG=debug` (and even then, only metadata by default).
 - Logger context keys matching token/secret/password/api-key/authorization/cookie
   are redacted.
-- Backend IDs may appear in local logs. Keep the state directory private.
+- Backend IDs may appear in local logs. SQLite keeps the latest final report
+  for each subagent, so keep the state directory private.
   The database contains conversation mappings and workspace paths.
 
 ## Prompt injection and untrusted content

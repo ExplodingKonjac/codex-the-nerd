@@ -90,7 +90,7 @@ export async function runDoctor(config: NerdConfig, version: string): Promise<Do
   const manager = new SessionManager({ config, logger, clientVersion: version });
   const subagents = new SubagentManager(config, manager);
   try {
-    subagents.checkState();
+    await subagents.checkState();
     checks.push({ name: "state_dir", status: "ok", detail: config.stateDir });
   } catch (error) {
     const nerdError = asNerdError(error);

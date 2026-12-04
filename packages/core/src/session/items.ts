@@ -36,7 +36,7 @@ export function isoFromSeconds(value: number | null | undefined): string | null 
     : null;
 }
 
-export function mapTurnStatus(status: TurnStatus | "inProgress"): WaitState {
+export function mapTurnStatus(status: TurnStatus | "inProgress"): Exclude<WaitState, "cancelled"> {
   switch (status) {
     case "completed":
       return "completed";
@@ -120,6 +120,68 @@ export function extractReport(turn: Turn | null, fallbackItems?: ThreadItem[]): 
   return fallback;
 }
 
+export function recordFinalAnswer(turn: TurnState, item: ThreadItem): boolean {
+  const explicit =
+    item.type === "exitedReviewMode" ||
+    (item.type === "agentMessage" && item.phase === "final_answer");
+  const text =
+    item.type === "exitedReviewMode"
+      ? item.review
+      : item.type === "agentMessage" && (explicit || item.phase == null)
+        ? item.text
+        : null;
+  if (!text?.trim() || (!explicit && turn.finalAnswer?.explicit)) return false;
+  if (turn.finalAnswer?.text === text && turn.finalAnswer.explicit === explicit) return false;
+  turn.finalAnswer = { text, explicit };
+  return true;
+}
+
+export function publicHistoryItem(item: ThreadItem, workspace: string) {
+  const times = {
+    started_at: isoFromMs(item.startedAtMs),
+    completed_at: isoFromMs(item.completedAtMs),
+  };
+  switch (item.type) {
+    case "userMessage": {
+      const text = item.content
+        .map((input) => (input.type === "text" ? input.text : `[${input.type}]`))
+        .join("\n");
+      return { type: "user_message" as const, ...times, text };
+    }
+    case "agentMessage":
+      return {
+        type: "agent_message" as const,
+        ...times,
+        text: item.text,
+        phase: item.phase ?? null,
+      };
+    case "exitedReviewMode":
+      return { type: "review_result" as const, ...times, text: item.review };
+    case "commandExecution":
+      return {
+        type: "command" as const,
+        ...times,
+        command: item.command,
+        status: item.status,
+        exit_code: item.exitCode,
+        output: item.aggregatedOutput ?? null,
+      };
+    case "fileChange":
+      return {
+        type: "file_change" as const,
+        ...times,
+        status: item.status,
+        changes: item.changes.map((change) => ({
+          path: workspaceRelativePath(change.path, workspace),
+          kind: patchKindLabel(change.kind),
+          diff: change.diff,
+        })),
+      };
+    default:
+      return null;
+  }
+}
+
 export function extractEvidence(
   turn: Turn | null,
   fallbackItems?: ThreadItem[],
@@ -178,13 +240,14 @@ export function dedupePaths(changes: FileChangeEvidence[]): string[] {
 export function turnStateFromTurn(turn: Turn, existing?: TurnState): TurnState {
   const startedAt = turn.startedAt != null ? turn.startedAt * 1000 : (existing?.startedAt ?? null);
   const completedAt = turn.completedAt != null ? turn.completedAt * 1000 : null;
-  return {
+  const state: TurnState = {
     id: turn.id,
     status: turn.status === "inProgress" ? "inProgress" : turn.status,
     startedAt,
     completedAt,
     durationMs: turn.durationMs,
     report: extractReport(turn) ?? existing?.report ?? null,
+    ...(existing?.finalAnswer ? { finalAnswer: existing.finalAnswer } : {}),
     error: turn.error?.message ?? existing?.error ?? null,
     items: turn.items.length ? turn.items : (existing?.items ?? []),
     itemsView: turn.itemsView,
@@ -194,6 +257,12 @@ export function turnStateFromTurn(turn: Turn, existing?: TurnState): TurnState {
     lastStep: existing?.lastStep ?? null,
     warnings: existing?.warnings ?? [],
   };
+  const previousItems = existing?.items;
+  const seen = previousItems?.length ? new Set(previousItems.map((item) => item.id)) : undefined;
+  for (const item of turn.items) {
+    if (!seen?.has(item.id)) recordFinalAnswer(state, item);
+  }
+  return state;
 }
 
 export function createTurnState(id: string, outputSchema?: unknown): TurnState {

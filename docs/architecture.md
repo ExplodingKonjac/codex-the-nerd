@@ -18,14 +18,14 @@ Codex (threads, turns, sandbox, auto-review, model catalog)
 
 One app-server child is spawned lazily per MCP process and multiplexes all tasks.
 Codex persists conversation history under `CODEX_HOME`. SQLite persists public IDs
-and submission metadata.
+submission metadata, and the latest task state and final report per subagent.
 
 ## Packages
 
 | Package | Name | Responsibility |
 | --- | --- | --- |
 | `packages/core` | `@codex-the-nerd/core` (private) | app-server protocol types, JSON-RPC client, session manager, workspace policy, prompts, model routing |
-| `packages/mcp-server` | `codex-the-nerd` (private) | `mcp`, `doctor`, and `migrate` CLI, six tools |
+| `packages/mcp-server` | `codex-the-nerd` (private) | `mcp`, `doctor`, and `migrate` CLI, seven tools |
 
 `packages/mcp-server` is private: the shipped artifact is the bundled
 `plugins/codex-nerd/server/index.js`, built by `scripts/build-plugin.mjs` with
@@ -53,12 +53,10 @@ Users need Node.js ≥ 22.13 and a Codex installation.
 - Spawn creates a thread, registers its ID, then dispatches the first task.
 - SQLite claims coordinate submissions across MCP processes. An uncertain
   submission is reconciled against the last known task before retrying.
-- Wait operations observe local notifications and periodically read persisted
-  history for tasks owned by another process. Batch waits share a deadline
-  and return compact status records.
-- A terminal report reads Codex's item history newest-first with a bounded
-  scan. Reviews, command outcomes, and recorded file changes contribute to
-  the response.
+- Live notifications update the latest task snapshot. Wait operations read
+  memory or SQLite and share one deadline across the batch.
+- `get_subagent_history` reads one caller-sized page of saved Codex records.
+  Public records include messages, command results, and file changes.
 - On reconnect, history is readable by the registered ID. Continued tasks
   use `thread/resume` before dispatch.
 

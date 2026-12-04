@@ -22,6 +22,6 @@ export * from "./session/items";
 export type { SessionManagerOptions } from "./session/manager";
 export { SessionManager } from "./session/manager";
 export * from "./session/types";
-export { MAX_BATCH, publicError, SubagentManager } from "./subagents/manager";
+export { HISTORY_MAX, MAX_BATCH, publicError, SubagentManager } from "./subagents/manager";
 export type { ResolvedWorkspace, ResolveWorkspaceOptions } from "./workspace";
 export { findGitRoot, resolveWorkspace } from "./workspace";

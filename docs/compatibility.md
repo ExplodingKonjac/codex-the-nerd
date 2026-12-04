@@ -35,7 +35,7 @@ once with `approvals: "never"` and returns a warning.
 - Plugin MCP tools are named `mcp__plugin_codex-nerd_codex__<tool>`.
 - Tool search is on by default; the server's instructions and tool descriptions
   are discoverable by search.
-- Use `wait_subagent` or `wait_subagents` to check progress repeatedly.
+- Use `wait_subagent` or `wait_subagents` to check task status and retrieve final reports.
 - The plugin `.mcp.json` sets a 15-minute per-tool-call timeout.
 - claude.ai/Cowork do not run local stdio plugin servers; this is a local
   Claude Code plugin.

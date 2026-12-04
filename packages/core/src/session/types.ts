@@ -217,6 +217,7 @@ export interface TurnState {
   completedAt: number | null;
   durationMs: number | null;
   report: string | null;
+  finalAnswer?: { text: string; explicit: boolean };
   error: string | null;
   items: ThreadItem[];
   itemsView: string;

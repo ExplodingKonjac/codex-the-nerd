@@ -35,6 +35,8 @@ import {
   normalizeItem,
   parseStructured,
   patchKindLabel,
+  publicHistoryItem,
+  recordFinalAnswer,
   shorten,
   turnStateFromTurn,
   usageSummaryFrom,
@@ -189,6 +191,20 @@ export class SessionManager {
     };
   }
 
+  liveTask(threadId: string) {
+    const session = this.sessions.get(threadId);
+    const turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : undefined;
+    if (!turn) return null;
+    // Unclassified messages can be final on a successful turn with an older provider.
+    const hasFinalAnswer = turn.status === "completed" || turn.finalAnswer?.explicit;
+    return {
+      id: turn.id,
+      state: mapTurnStatus(turn.status),
+      report:
+        turn.status !== "inProgress" && hasFinalAnswer ? (turn.finalAnswer?.text ?? null) : null,
+    };
+  }
+
   async latestTask(threadId: string, refresh = false) {
     const session = this.sessions.get(threadId);
     let turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : undefined;
@@ -226,22 +242,26 @@ export class SessionManager {
     };
   }
 
-  async taskReport(threadId: string, turnId: string, workspace: string): Promise<TurnSnapshot> {
-    let turn = this.sessions.get(threadId)?.turns.get(turnId);
-    if (!turn) {
-      const page = await this.client.listTurns({
+  async historyPage(threadId: string, workspace: string, limit: number, cursor?: string) {
+    try {
+      const page = await this.client.listItems({
         threadId,
-        limit: 100,
+        limit,
         sortDirection: "desc",
-        itemsView: "summary",
+        ...(cursor ? { cursor } : {}),
       });
-      const match = page.data.find((candidate) => candidate.id === turnId);
-      if (!match)
-        throw new NerdError("turn_not_found", "The task is no longer in the recent history.");
-      turn = turnStateFromTurn(match);
+      return {
+        items: page.data
+          .slice(0, limit)
+          .map(({ item }) => publicHistoryItem(item, workspace))
+          .filter((item) => item !== null),
+        nextCursor: page.nextCursor,
+      };
+    } catch (error) {
+      if (isMissingThread(error))
+        throw new NerdError("session_not_found", "The saved Codex thread is unavailable.");
+      throw error;
     }
-    await this.hydrateTurn(threadId, turn);
-    return this.buildTurnSnapshot(turn, workspace);
   }
 
   async startSession(options: StartSessionOptions = {}): Promise<SessionSnapshot> {
@@ -1357,6 +1377,7 @@ export class SessionManager {
         const turn = params.turn as Turn | undefined;
         if (!turn) return;
         const existing = session.turns.get(turn.id);
+        if (existing && existing.status !== "inProgress") return;
         const state = turnStateFromTurn(turn, existing);
         if (existing && existing.outputSchema !== undefined && state.outputSchema === undefined) {
           state.outputSchema = existing.outputSchema;
@@ -1377,6 +1398,14 @@ export class SessionManager {
           state.outputSchema = existing.outputSchema;
         }
         session.turns.set(turn.id, state);
+        if (
+          session.lastTurnId &&
+          session.lastTurnId !== turn.id &&
+          (existing || session.activeTurnId)
+        ) {
+          this.resolveWaiters(session.threadId, turn.id);
+          return;
+        }
         session.activeTurnId = null;
         session.lastTurnId = turn.id;
         session.status = "idle";
@@ -1409,6 +1438,14 @@ export class SessionManager {
         }
         if (item.type === "agentMessage" && typeof item.text === "string") {
           turn.report = item.text;
+        }
+        if (
+          fullItem?.id &&
+          recordFinalAnswer(turn, fullItem) &&
+          turn.status !== "inProgress" &&
+          session.lastTurnId === turn.id
+        ) {
+          for (const listener of this.activity) listener(threadId);
         }
         turn.lastStep = describeItem(item);
         return;

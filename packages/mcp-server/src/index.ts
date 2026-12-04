@@ -25,7 +25,7 @@ Environment:
   CODEX_NERD_DEFAULT_MODEL      Default model id (default: gpt-6.2-sol)
   CODEX_NERD_ALLOW_DANGER=1     Allow danger-full-access sessions
   CODEX_NERD_LOG                error|warn|info|debug (default: warn)
-  CODEX_NERD_WAIT_MAX_SECONDS   Max wait_for_turn timeout (default: 300)
+  CODEX_NERD_WAIT_MAX_SECONDS   Max subagent wait timeout (default: 300)
 `;
 
 async function runMcp(): Promise<void> {

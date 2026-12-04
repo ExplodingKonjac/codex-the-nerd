@@ -93,7 +93,7 @@ node plugins/codex-nerd/server/index.js doctor
 ## The delegation loop
 
 1. Call **`spawn_subagent`** with the goal, constraints, and acceptance criteria. Save the returned `subagent_id`.
-2. Call **`wait_subagent`** for the report or **`wait_subagents`** to check several tasks together.
+2. Call **`wait_subagent`** or **`wait_subagents`** for status and final reports. Use **`get_subagent_history`** with an explicit `limit` to inspect saved evidence.
 3. Verify the result in the workspace. Use **`send_input`** for follow-ups or **`interrupt_subagent`** to stop a running task.
 
 The local database preserves IDs across restarts. Find saved tasks with `list_subagents`. See the [0.4.0 upgrade guide](docs/migration-0.4.md) to migrate conversations from 0.3.x.
@@ -104,8 +104,9 @@ The local database preserves IDs across restarts. Find saved tasks with `list_su
 | --- | --- |
 | `spawn_subagent` | Start a task and return a durable ID |
 | `send_input` | Continue the conversation or explicitly steer a running task |
-| `wait_subagent` | Wait for progress or a report with evidence |
-| `wait_subagents` | Poll or wait for one of several tasks |
+| `wait_subagent` | Wait for the latest task and its final report |
+| `wait_subagents` | Check status and final reports for several tasks |
+| `get_subagent_history` | Read one limited page of saved messages, command records, and file changes |
 | `interrupt_subagent` | Request interruption of the active task |
 | `list_subagents` | Find tasks registered in a workspace |
 

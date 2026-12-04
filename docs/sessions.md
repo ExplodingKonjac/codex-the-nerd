@@ -6,15 +6,16 @@ conversation, `wait_subagent` to read the latest result, and `wait_subagents`
 to poll multiple tasks together.
 
 The SQLite database at `CODEX_NERD_STATE_DIR/subagents.sqlite` stores the ID,
-Codex home, thread ID, canonical workspace, title, and creation time. The
-default directory is `$XDG_STATE_HOME/codex-the-nerd` or
+Codex home, thread ID, canonical workspace, title, creation time, and latest
+task snapshot. The default directory is `$XDG_STATE_HOME/codex-the-nerd` or
 `~/.local/state/codex-the-nerd`. Codex stores conversation and command history.
 Keep both the database and Codex home to retain access after a restart.
 
 The process that started a running task controls steering and interruption.
 Other MCP processes sharing the state directory can list IDs and check saved
-status. After a restart, completed tasks are readable and their conversations
-can be continued. A missing Codex conversation is returned as `unavailable`.
+status. After a restart, a positive wait can read the latest saved snapshot,
+and `send_input` can continue a saved conversation. Use `get_subagent_history`
+to inspect conversations from before task snapshots were introduced.
 
 If Codex does not confirm a submission, wait on the same ID. The server checks
 whether a new task appeared before accepting more input. If a submission stays

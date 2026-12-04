@@ -4,6 +4,12 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { NerdError } from "../errors";
 
+export type TaskSnapshot = {
+  id: string;
+  state: "running" | "completed" | "failed" | "interrupted";
+  report: string | null;
+};
+
 export interface SubagentRecord {
   id: string;
   home: string;
@@ -16,6 +22,10 @@ export interface SubagentRecord {
   dispatch: string | null;
   baseline: string | null;
   uncertain: number;
+  snapshot_dispatch: string | null;
+  snapshot_turn: string | null;
+  snapshot_state: TaskSnapshot["state"] | null;
+  snapshot_report: string | null;
 }
 
 const idPattern = /^nerd_[0-9a-f-]{36}$/;
@@ -33,10 +43,13 @@ export class SubagentRegistry {
       const file = path.join(this.stateDir, "subagents.sqlite");
       if (!fs.existsSync(file)) fs.closeSync(fs.openSync(file, "a", 0o600));
       db = new DatabaseSync(file);
-      db.exec("PRAGMA busy_timeout = 2000; BEGIN IMMEDIATE;");
-      const version = Number(db.prepare("PRAGMA user_version").get()?.user_version);
-      if (version === 0) {
-        db.exec(`
+      db.exec("PRAGMA busy_timeout = 0;");
+      const version = () => Number(db?.prepare("PRAGMA user_version").get()?.user_version);
+      if (version() !== 2) {
+        db.exec("BEGIN IMMEDIATE;");
+        const current = version();
+        if (current === 0) {
+          db.exec(`
           CREATE TABLE subagents (
             id TEXT PRIMARY KEY, home TEXT NOT NULL, thread TEXT NOT NULL,
             workspace TEXT NOT NULL, title TEXT, access TEXT, created INTEGER NOT NULL,
@@ -45,19 +58,26 @@ export class SubagentRegistry {
             UNIQUE (home, thread)
           );
           CREATE INDEX subagents_by_home ON subagents (home, created DESC, id DESC);
-          PRAGMA user_version = 1;
-        `);
-      } else if (version !== 1) {
-        throw new Error(`Unsupported database schema version ${version}`);
+          `);
+        } else if (current !== 1 && current !== 2) {
+          throw new Error(`Unsupported database schema version ${current}`);
+        }
+        if (current < 2) {
+          db.exec(`
+            ALTER TABLE subagents ADD COLUMN snapshot_dispatch TEXT;
+            ALTER TABLE subagents ADD COLUMN snapshot_turn TEXT;
+            ALTER TABLE subagents ADD COLUMN snapshot_state TEXT;
+            ALTER TABLE subagents ADD COLUMN snapshot_report TEXT;
+            PRAGMA user_version = 2;
+          `);
+        }
+        db.exec("COMMIT");
       }
-      db.exec("COMMIT");
       this.db = db;
     } catch (error) {
       db?.close();
-      throw new NerdError("state_store_error", "Could not open the subagent database.", {
-        hint: "Check CODEX_NERD_STATE_DIR and its write permissions, or retry if the database is busy.",
-        details: error instanceof Error ? error.message : String(error),
-      });
+      if (registryBusy(error)) throw error;
+      throw registryError(error);
     }
   }
 
@@ -101,7 +121,7 @@ export class SubagentRegistry {
     const anchor = cursor ? decodeCursor(cursor, home, workspace) : null;
     const prefix = workspace.endsWith(path.sep) ? workspace : `${workspace}${path.sep}`;
     const query = this.database().prepare(`
-      SELECT * FROM subagents WHERE home = ?
+    SELECT id, title, workspace, created FROM subagents WHERE home = ?
         AND (workspace = ? OR substr(workspace, 1, length(?)) = ?)
         AND (? IS NULL OR (created, id) < (?, ?))
       ORDER BY created DESC, id DESC LIMIT ?
@@ -115,7 +135,7 @@ export class SubagentRegistry {
       anchor?.created ?? null,
       anchor?.id ?? null,
       size + 1,
-    ) as unknown as SubagentRecord[];
+    ) as unknown as Pick<SubagentRecord, "id" | "title" | "workspace" | "created">[];
     const last = records[size - 1];
     return {
       records: records.slice(0, size),
@@ -147,6 +167,34 @@ export class SubagentRegistry {
       .run(record.id, record.dispatch);
   }
 
+  saveSnapshot(record: SubagentRecord, task: TaskSnapshot): void {
+    this.database()
+      .prepare(`
+      UPDATE subagents
+      SET snapshot_dispatch = ?, snapshot_turn = ?, snapshot_state = ?,
+          snapshot_report = CASE WHEN snapshot_dispatch = ? AND snapshot_turn = ?
+                                 THEN COALESCE(?, snapshot_report) ELSE ? END,
+          uncertain = 0
+      WHERE id = ? AND dispatch = ?
+        AND (snapshot_dispatch IS NOT ? OR
+             (snapshot_turn = ? AND (snapshot_state = 'running' OR ? <> 'running')))
+    `)
+      .run(
+        record.dispatch,
+        task.id,
+        task.state,
+        record.dispatch,
+        task.id,
+        task.report,
+        task.report,
+        record.id,
+        record.dispatch,
+        record.dispatch,
+        task.id,
+        task.state,
+      );
+  }
+
   release(record: SubagentRecord): void {
     this.database()
       .prepare(`
@@ -160,6 +208,19 @@ export class SubagentRegistry {
     this.open();
     return this.db as DatabaseSync;
   }
+}
+
+export function registryBusy(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("errcode" in error)) return false;
+  const code = typeof error.errcode === "number" ? error.errcode & 0xff : 0;
+  return code === 5 || code === 6; // SQLITE_BUSY or SQLITE_LOCKED, including extended codes.
+}
+
+export function registryError(error: unknown): NerdError {
+  return new NerdError("state_store_error", "Could not access the subagent database.", {
+    hint: "Check CODEX_NERD_STATE_DIR and its write permissions, or retry if the database is busy.",
+    details: error instanceof Error ? error.message : String(error),
+  });
 }
 
 function decodeCursor(

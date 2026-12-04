@@ -64,10 +64,19 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
       };
       break;
     case "thread/items/list": {
-      const turn = record?.history.find((entry) => entry.id === params.turnId);
-      result = turn && {
-        data: turn.items.map((item) => ({ turnId: turn.id, item })),
-        nextCursor: null,
+      if (!record) break;
+      const selected = params.turnId
+        ? record.history.filter((turn) => turn.id === params.turnId)
+        : record.history;
+      const items = selected.flatMap((turn) =>
+        turn.items.map((item) => ({ turnId: turn.id, item })),
+      );
+      if (params.sortDirection === "desc") items.reverse();
+      const offset = Number(params.cursor ?? 0);
+      const end = offset + params.limit;
+      result = {
+        data: items.slice(offset, end),
+        nextCursor: end < items.length ? String(end) : null,
       };
       break;
     }
@@ -98,6 +107,10 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
           ];
           record.thread.status = { type: "idle" };
           save();
+          send({
+            method: "item/completed",
+            params: { threadId: params.threadId, turnId: turn.id, item: turn.items[1] },
+          });
           send({
             method: "turn/completed",
             params: { threadId: params.threadId, turn: { ...turn, items: [] } },

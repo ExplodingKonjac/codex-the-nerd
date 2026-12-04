@@ -49,8 +49,9 @@ directory, the app-server handshake, the model catalog, and the workspace.
 
 ## `wait_subagent` keeps returning `running`
 
-Check the progress returned by `wait_subagent` or `wait_subagents`. To stop a task,
-call `interrupt_subagent`, then wait for the interrupted state before sending a follow-up.
+Use `get_subagent_history` with an explicit `limit` to inspect recent saved
+activity. To stop a task, call `interrupt_subagent`, then wait for the
+interrupted state before sending a follow-up.
 
 Calls are capped at `CODEX_NERD_WAIT_MAX_SECONDS` (default 300). Hosts also have
 their own timeouts:
