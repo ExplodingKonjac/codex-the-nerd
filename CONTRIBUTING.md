@@ -23,7 +23,7 @@ pnpm build
 ```
 
 `pnpm build` also regenerates the committed plugin bundle at
-`plugins/codex-nerd/server/index.js`. Commit the rebuilt bundle with source
+`server/index.js`. Commit the rebuilt bundle with source
 changes; CI fails when it is stale.
 
 For protocol changes:
@@ -40,9 +40,8 @@ For plugin changes:
 
 ```bash
 pnpm build:plugin
-claude plugin validate plugins/codex-nerd
 claude plugin validate .
-agy plugin validate plugins/codex-nerd --strict
+agy plugin validate . --strict
 pnpm check:plugins
 ```
 
@@ -69,7 +68,7 @@ and any skill/rule wording. Tests assert the agent-facing table.
 
 ## Editing the skill
 
-- Skills live in `plugins/codex-nerd/skills/<name>/SKILL.md` with `name` and
+- Skills live in `skills/<name>/SKILL.md` with `name` and
   `description` frontmatter matching the directory name. They are shared by
   Claude Code and Antigravity.
 

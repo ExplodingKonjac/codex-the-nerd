@@ -21,7 +21,7 @@ To register eligible 0.3.x conversations, run the bundled migration with
 the same `CODEX_HOME` and `CODEX_NERD_STATE_DIR` as your MCP host.
 
 ```bash
-node plugins/codex-nerd/server/index.js migrate
+node server/index.js migrate
 ```
 
 Migration imports unarchived, persisted app-server conversations marked as

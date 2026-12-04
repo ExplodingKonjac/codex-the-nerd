@@ -5,7 +5,7 @@ import path from "node:path";
 import process from "node:process";
 
 const root = path.resolve(import.meta.dirname, "..");
-const pluginDir = path.join(root, "plugins/codex-nerd");
+const pluginDir = root;
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 const errors = [];
 const warnings = [];
@@ -21,20 +21,20 @@ function readJson(relative) {
 }
 
 for (const relative of [
-  "plugins/codex-nerd/plugin.json",
-  "plugins/codex-nerd/mcp.json",
-  "plugins/codex-nerd/mcp_config.json",
-  "plugins/codex-nerd/.claude-plugin/plugin.json",
-  "plugins/codex-nerd/.mcp.json",
+  "plugin.json",
+  "mcp.json",
+  "mcp_config.json",
+  ".claude-plugin/plugin.json",
+  ".mcp.json",
   ".claude-plugin/marketplace.json",
 ]) {
   readJson(relative);
 }
 
 const servers = [
-  { file: "plugins/codex-nerd/.mcp.json", variable: "CLAUDE_PLUGIN_ROOT" },
-  { file: "plugins/codex-nerd/mcp.json", variable: "PLUGIN_ROOT" },
-  { file: "plugins/codex-nerd/mcp_config.json", variable: "PLUGIN_ROOT" },
+  { file: ".mcp.json", variable: "CLAUDE_PLUGIN_ROOT" },
+  { file: "mcp.json", variable: "PLUGIN_ROOT" },
+  { file: "mcp_config.json", variable: "PLUGIN_ROOT" },
 ];
 
 for (const { file, variable } of servers) {
@@ -62,7 +62,7 @@ for (const { file, variable } of servers) {
 
 const bundle = path.join(pluginDir, "server/index.js");
 if (!fs.existsSync(bundle)) {
-  errors.push("plugins/codex-nerd/server/index.js is missing; run pnpm build");
+  errors.push("server/index.js is missing; run pnpm build");
 } else {
   const result = spawnSync(process.execPath, [bundle, "--version"], { encoding: "utf8" });
   if (result.status !== 0) {
@@ -74,10 +74,7 @@ if (!fs.existsSync(bundle)) {
   }
 }
 
-for (const relative of [
-  "plugins/codex-nerd/plugin.json",
-  "plugins/codex-nerd/.claude-plugin/plugin.json",
-]) {
+for (const relative of ["plugin.json", ".claude-plugin/plugin.json"]) {
   const data = readJson(relative);
   if (data && data.version !== version) {
     errors.push(`${relative}: version ${data.version} != ${version}`);
@@ -86,8 +83,8 @@ for (const relative of [
 
 const marketplace = readJson(".claude-plugin/marketplace.json");
 if (marketplace) {
-  const entry = marketplace.plugins?.find((plugin) => plugin.name === "codex-nerd");
-  if (!entry) errors.push("marketplace.json: missing codex-nerd plugin entry");
+  const entry = marketplace.plugins?.find((plugin) => plugin.name === "codex-the-nerd");
+  if (!entry) errors.push("marketplace.json: missing codex-the-nerd plugin entry");
   else if (entry.version !== version) {
     errors.push(`marketplace.json: entry version ${entry.version} != ${version}`);
   }
@@ -141,14 +138,18 @@ function runValidator(label, command, args) {
   }
 }
 
-runValidator("claude plugin validate", "claude", ["plugin", "validate", "plugins/codex-nerd"]);
-runValidator("claude marketplace validate", "claude", ["plugin", "validate", "."]);
-runValidator("agy plugin validate", "agy", [
-  "plugin",
-  "validate",
-  "plugins/codex-nerd",
-  "--strict",
-]);
+const symlinkPath = path.join(root, "plugins/codex-nerd");
+try {
+  const stat = fs.lstatSync(symlinkPath);
+  if (!stat.isSymbolicLink() || fs.readlinkSync(symlinkPath) !== "..") {
+    errors.push("plugins/codex-nerd must be a symlink to ..");
+  }
+} catch {
+  errors.push("plugins/codex-nerd symlink is missing");
+}
+
+runValidator("claude plugin & marketplace validate", "claude", ["plugin", "validate", "."]);
+runValidator("agy plugin validate", "agy", ["plugin", "validate", "."]);
 
 for (const warning of warnings) console.warn(`warning: ${warning}`);
 if (errors.length) {

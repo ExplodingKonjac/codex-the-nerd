@@ -38,13 +38,13 @@ The tool descriptions teach the agent to pick deliberately:
 
 Requirements include Node.js ≥ 22.13, Codex CLI 0.172.x installed and logged in (`codex login`), and a git worktree by default.
 
-The plugin ships a self-contained server bundle (`plugins/codex-nerd/server/index.js`). Nothing is fetched from npm at install or run time.
+The plugin ships a self-contained server bundle (`server/index.js`). Nothing is fetched from npm at install or run time.
 
 ### Claude Code
 
 ```bash
 claude plugin marketplace add ExplodingKonjac/codex-the-nerd
-claude plugin install codex-nerd@codex-the-nerd
+claude plugin install codex-the-nerd@codex-the-nerd
 ```
 
 ### Antigravity
@@ -56,8 +56,8 @@ agy plugin install https://github.com/ExplodingKonjac/codex-the-nerd
 Or from a checkout:
 
 ```bash
-agy plugin install ./plugins/codex-nerd
-agy plugin validate plugins/codex-nerd --strict
+agy plugin install .
+agy plugin validate . --strict
 ```
 
 ### OpenCode 2.x
@@ -72,7 +72,7 @@ Add the MCP server manually, pointing at the bundled entry point with an absolut
         "type": "local",
         "command": [
           "node",
-          "/absolute/path/to/codex-the-nerd/plugins/codex-nerd/server/index.js",
+          "/absolute/path/to/codex-the-nerd/server/index.js",
           "mcp"
         ],
         "timeout": { "execution": 900000 }
@@ -87,7 +87,7 @@ OpenCode exposes the tools as `codex_spawn_subagent`, `codex_wait_subagent`, etc
 Check the environment at any time from a checkout:
 
 ```bash
-node plugins/codex-nerd/server/index.js doctor
+node server/index.js doctor
 ```
 
 ## The delegation loop
@@ -137,7 +137,7 @@ codex-the-nerd (Node/TypeScript)
 Codex (auto-review, workspace sandbox, model catalog)
 ```
 
-The repository is also a **fusion plugin package**: `plugins/codex-nerd` is simultaneously a Claude Code plugin, an Antigravity plugin, and a portable Agent Plugins v1 package, sharing one set of skills. The same directory ships the single-file server bundle at `server/index.js`, so the plugin has no registry dependency. See [docs/architecture.md](docs/architecture.md).
+The repository is also a **fusion plugin package**: the repository root is simultaneously a Claude Code plugin (and marketplace), an Antigravity plugin, and a portable Agent Plugins v1 package, sharing one set of skills (`plugins/codex-nerd` symlinks to `..` for legacy path compatibility). The same directory ships the single-file server bundle at `server/index.js`, so the plugin has no registry dependency. See [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
@@ -152,7 +152,7 @@ pnpm check:plugins
 pnpm check:versions
 ```
 
-`pnpm build` writes `plugins/codex-nerd/server/index.js`; commit the result with your changes. CI fails when the committed bundle differs from a fresh build.
+`pnpm build` writes `server/index.js`; commit the result with your changes. CI fails when the committed bundle differs from a fresh build.
 
 The protocol types are vendored from `codex-cli 0.172.0`. The app-server is experimental; see [docs/compatibility.md](docs/compatibility.md).
 

@@ -28,7 +28,7 @@ submission metadata, and the latest task state and final report per subagent.
 | `packages/mcp-server` | `codex-the-nerd` (private) | `mcp`, `doctor`, and `migrate` CLI, seven tools |
 
 `packages/mcp-server` is private: the shipped artifact is the bundled
-`plugins/codex-nerd/server/index.js`, built by `scripts/build-plugin.mjs` with
+`server/index.js`, built by `scripts/build-plugin.mjs` with
 all runtime dependencies inlined.
 
 ## Distribution
@@ -36,7 +36,7 @@ all runtime dependencies inlined.
 The plugin is self-contained; nothing is installed from npm.
 
 - `pnpm build:plugin` bundles `packages/mcp-server` (with core, the MCP SDK, and
-  zod inlined) into `plugins/codex-nerd/server/index.js`. The bundle is
+  zod inlined) into `server/index.js`. The bundle is
   committed so installs from Git or a release zip need no build step.
 - Each host config points at the bundle with its own root variable:
   Claude Code uses `${CLAUDE_PLUGIN_ROOT}/server/index.js`, Antigravity and
@@ -94,7 +94,7 @@ The generated protocol types are vendored from `codex-cli 0.172.0` under `packag
 
 ## Plugin fusion
 
-`plugins/codex-nerd` is one body read three ways:
+The repository root is one body read three ways (with `plugins/codex-nerd` symlinked to `..` for legacy paths):
 
 - **Claude Code**: `.claude-plugin/plugin.json`, `.mcp.json`, and the shared `skills/` scan.
 - **Antigravity native**: root `plugin.json`, `mcp_config.json`, `skills/`, `rules/`.

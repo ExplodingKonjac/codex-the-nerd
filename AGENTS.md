@@ -14,8 +14,10 @@ criteria, deliberate model routing, and verifiable results.
   prompts, model routing. Private workspace package.
 - `packages/mcp-server` — the `codex-the-nerd` CLI/MCP server source. Private;
   it is bundled into the plugin rather than published.
-- `plugins/codex-nerd` — fused Claude/Antigravity/Agent-Plugins artifact,
-  including the committed `server/index.js` bundle.
+- Root plugin files (`.claude-plugin/`, `plugin.json`, `mcp.json`,
+  `mcp_config.json`, `.mcp.json`, `skills/`, `rules/`, `assets/`, `server/`) —
+  fused Claude/Antigravity/Agent-Plugins artifact and marketplace at the repo
+  root, with `plugins/codex-nerd` symlinked to `..`.
 - `docs/` — architecture, tools, sessions, models, security, compatibility,
   troubleshooting, ADRs.
 - `scripts/` — version sync, plugin checks, model checks, E2E.
@@ -49,10 +51,10 @@ CODEX_NERD_E2E=1 pnpm e2e
    per turn.
 5. **No interactive approval bridge in v1.** Decline/record unexpected approval
    requests; rely on `auto_review` or `approvals: "never"`.
-6. **Plugin fusion.** `plugins/codex-nerd` must remain valid for Claude Code,
-   Antigravity native, and Agent Plugins v1. Keep `.mcp.json`, `mcp.json`, and
-   `mcp_config.json` in sync; `pnpm check:plugins` enforces their paths and
-   versions.
+6. **Plugin fusion.** The root plugin must remain valid for Claude Code,
+   Antigravity native, and Agent Plugins v1 (with `plugins/codex-nerd -> ..`).
+   Keep `.mcp.json`, `mcp.json`, and `mcp_config.json` in sync;
+   `pnpm check:plugins` enforces their paths and versions.
 7. **Self-contained distribution.** The plugin runs
    `${PLUGIN_ROOT}/server/index.js`; never reintroduce an `npx` or npm-package
    dependency. `pnpm build` regenerates the committed bundle, and CI fails when

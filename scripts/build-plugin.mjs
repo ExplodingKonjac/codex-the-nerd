@@ -13,7 +13,7 @@ import process from "node:process";
 import { build } from "tsup";
 
 const root = path.resolve(import.meta.dirname, "..");
-const outDir = path.join(root, "plugins/codex-nerd/server");
+const outDir = path.join(root, "server");
 const outFile = path.join(outDir, "index.js");
 
 await build({

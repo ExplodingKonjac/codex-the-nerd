@@ -6,8 +6,8 @@
   },
   "plugins": [
     {
-      "name": "codex-nerd",
-      "source": "./plugins/codex-nerd",
+      "name": "codex-the-nerd",
+      "source": "./",
       "version": "0.5.2",
       "description": "Offload search, research, coding, review, and verification heavy lifting to Codex subagents with Astra/Sol/Terra model routing."
     }

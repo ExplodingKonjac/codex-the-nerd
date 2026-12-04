@@ -20,7 +20,7 @@ The plugin ships its own server bundle, so there is no package to install from n
 From a repository checkout:
 
 ```bash
-node plugins/codex-nerd/server/index.js doctor
+node server/index.js doctor
 ```
 
 The doctor checks Node, the Codex binary and version, the state directory, the app-server handshake (`initialize` + `model/list`), the curated Astra/Sol/Terra model ids, and the resolved workspace. Use `--json` for scripts.
@@ -31,18 +31,18 @@ Install the marketplace and plugin:
 
 ```bash
 claude plugin marketplace add ExplodingKonjac/codex-the-nerd
-claude plugin install codex-nerd@codex-the-nerd
+claude plugin install codex-the-nerd@codex-the-nerd
 ```
 
-Inside a session, `/plugin` shows the plugin and its MCP server; `/mcp` shows `plugin:codex-nerd:codex`. The unified skill appears as `/codex-nerd:use-codex-the-nerd`.
+Inside a session, `/plugin` shows the plugin and its MCP server; `/mcp` shows `plugin:codex-the-nerd:codex`. The unified skill appears as `/codex-the-nerd:use-codex-the-nerd`.
 
 For local development without installing:
 
 ```bash
-claude --plugin-dir ./plugins/codex-nerd
+claude --plugin-dir .
 ```
 
-Claude Code exposes the tools as `mcp__plugin_codex-nerd_codex__<tool>`.
+Claude Code exposes the tools as `mcp__plugin_codex-the-nerd_codex__<tool>`.
 
 ## Antigravity
 
@@ -51,8 +51,8 @@ Install the plugin directly from GitHub or from a local checkout:
 ```bash
 agy plugin install https://github.com/ExplodingKonjac/codex-the-nerd
 # or from a local checkout:
-agy plugin install ./plugins/codex-nerd
-agy plugin validate plugins/codex-nerd --strict
+agy plugin install .
+agy plugin validate . --strict
 ```
 
 The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json` (Antigravity native), so it works with or without `enable-agent-plugins-spec`. It also ships the `use-codex-the-nerd` skill and a `model_decision` rule.
@@ -60,7 +60,7 @@ The plugin ships both `mcp.json` (portable Agent Plugins) and `mcp_config.json` 
 Validate before/after editing:
 
 ```bash
-agy plugin validate plugins/codex-nerd --strict
+agy plugin validate . --strict
 ```
 
 Antigravity defaults MCP tools to **Ask** permission and lazily discovers them. Allow `mcp(codex/*)` in your policy if you want the nerd workflow to run without per-call prompts. The native MCP config sets `timeoutSeconds: 900`.
@@ -78,7 +78,7 @@ OpenCode uses a manual MCP entry that points at the bundled server. Use an absol
         "type": "local",
         "command": [
           "node",
-          "/absolute/path/to/codex-the-nerd/plugins/codex-nerd/server/index.js",
+          "/absolute/path/to/codex-the-nerd/server/index.js",
           "mcp"
         ],
         "cwd": ".",
@@ -111,11 +111,11 @@ After the task completes, inspect the workspace diff and re-run `node --test`. U
 
 ## Local development of the server
 
-The plugin manifest points at `${PLUGIN_ROOT}/server/index.js`, so the bundle in `plugins/codex-nerd/` is what users actually run. Rebuild it before testing local changes:
+The plugin manifest points at `${PLUGIN_ROOT}/server/index.js`, so the root `server/index.js` bundle is what users actually run. Rebuild it before testing local changes:
 
 ```bash
 pnpm build
-node plugins/codex-nerd/server/index.js mcp
+node server/index.js mcp
 ```
 
 `pnpm build` builds the workspace packages and then regenerates the plugin bundle. Commit the rebuilt bundle; CI fails when it is stale.

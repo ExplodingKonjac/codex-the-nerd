@@ -10,12 +10,13 @@
       "!**/coverage",
       "!.tmp",
       "!packages/core/src/protocol/generated",
-      "!plugins/**/server/index.js",
-      "!plugins/**/plugin.json",
-      "!plugins/**/mcp.json",
-      "!plugins/**/mcp_config.json",
-      "!plugins/**/.mcp.json",
-      "!plugins/**/.claude-plugin"
+      "!server/index.js",
+      "!plugin.json",
+      "!mcp.json",
+      "!mcp_config.json",
+      "!.mcp.json",
+      "!.claude-plugin",
+      "!plugins"
     ]
   },
   "formatter": {

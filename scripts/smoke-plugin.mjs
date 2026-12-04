@@ -25,7 +25,7 @@ async function connect() {
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
-      args: [path.join(root, "plugins/codex-nerd/server/index.js"), "mcp"],
+      args: [path.join(root, "server/index.js"), "mcp"],
       cwd: directory,
       env: {
         ...process.env,

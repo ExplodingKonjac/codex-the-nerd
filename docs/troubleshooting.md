@@ -3,7 +3,7 @@
 Start with:
 
 ```bash
-node plugins/codex-nerd/server/index.js doctor
+node server/index.js doctor
 ```
 
 `doctor --json` gives machine-readable checks for Node, Codex, the state
@@ -106,12 +106,12 @@ The plugin runs `node ${PLUGIN_ROOT}/server/index.js mcp`; there is no download
 step. Check, in order:
 
 - `node --version` is ≥ 22.13 on the `PATH` the host uses.
-- `plugins/codex-nerd/server/index.js` exists in the installed plugin copy.
+- `server/index.js` exists in the installed plugin copy.
   Marketplace installs copy the plugin body, including `server/`.
 - Run it manually to see the real error:
 
   ```bash
-  node /path/to/plugins/codex-nerd/server/index.js doctor
+  node /path/to/codex-the-nerd/server/index.js doctor
   ```
 
 - `CODEX_NERD_LOG=debug` in the MCP server environment makes startup failures
@@ -119,15 +119,15 @@ step. Check, in order:
 
 ## Claude Code does not show the plugin
 
-- Validate: `claude plugin validate plugins/codex-nerd`.
+- Validate: `claude plugin validate .`.
 - Re-add the marketplace after edits, or use `--plugin-dir` for development.
-- Check `/mcp` for `plugin:codex-nerd:codex`; check `/plugin` errors.
+- Check `/mcp` for `plugin:codex-the-nerd:codex`; check `/plugin` errors.
 - Confirm the installed copy contains `server/index.js`; if it is missing, the
   plugin was installed before the bundle was added.
 
 ## Antigravity does not load the plugin
 
-- Run `agy plugin validate plugins/codex-nerd --strict`.
+- Run `agy plugin validate . --strict`.
 - The plugin supports both the native format and Agent Plugins; if one path is
   disabled, the other should still provide MCP servers (`mcp_config.json` vs
   `mcp.json`).

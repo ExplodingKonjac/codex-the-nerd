@@ -80,9 +80,9 @@ action on its own.
 ## Supply chain
 
 - The plugin ships a committed, single-file server bundle
-  (`plugins/codex-nerd/server/index.js`); installs do not fetch code from npm.
-- The bundle is generated from this repository. Review changes to `plugins/` as
-  code; `plugins/codex-nerd/server/THIRD_PARTY_NOTICES.md` lists the inlined
+  (`server/index.js`); installs do not fetch code from npm.
+- The bundle is generated from this repository. Review changes to `server/` as
+  code; `server/THIRD_PARTY_NOTICES.md` lists the inlined
   dependencies (MCP SDK, zod).
 - CI rebuilds the bundle and fails if the committed copy does not match source,
   so a release cannot silently ship a different binary.

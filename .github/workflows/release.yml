@@ -29,18 +29,18 @@ jobs:
       - run: node scripts/check-plugins.mjs
       - name: Verify the committed plugin bundle is current
         run: |
-          if [ -n "$(git status --porcelain -- plugins/codex-nerd/server)" ]; then
+          if [ -n "$(git status --porcelain -- server)" ]; then
             echo "Plugin bundle is stale. Run pnpm build and commit the result."
-            git status --short -- plugins/codex-nerd/server
+            git status --short -- server
             exit 1
           fi
       - name: Package plugin
         run: |
-          cd plugins
-          zip -qr "../codex-nerd-${GITHUB_REF_NAME}.zip" codex-nerd
+          zip -qr "codex-the-nerd-${GITHUB_REF_NAME}.zip" \
+            .claude-plugin .mcp.json README.md LICENSE assets mcp.json mcp_config.json plugin.json rules server skills
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" --generate-notes \
-            "codex-nerd-${GITHUB_REF_NAME}.zip"
+            "codex-the-nerd-${GITHUB_REF_NAME}.zip"

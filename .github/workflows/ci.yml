@@ -30,9 +30,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: |
-          if [ -n "$(git status --porcelain -- plugins/codex-nerd/server)" ]; then
+          if [ -n "$(git status --porcelain -- server)" ]; then
             echo "Plugin bundle is stale. Run pnpm build and commit the result."
-            git status --short -- plugins/codex-nerd/server
+            git status --short -- server
             exit 1
           fi
       - run: pnpm test

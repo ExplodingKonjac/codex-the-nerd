@@ -19,8 +19,8 @@ const jsonFiles = [
   "package.json",
   "packages/core/package.json",
   "packages/mcp-server/package.json",
-  "plugins/codex-nerd/plugin.json",
-  "plugins/codex-nerd/.claude-plugin/plugin.json",
+  "plugin.json",
+  ".claude-plugin/plugin.json",
   ".claude-plugin/marketplace.json",
 ];
 
@@ -63,15 +63,13 @@ for (const file of jsonFiles) updateJson(file);
 for (const file of textFiles) updateText(file);
 
 if (check) {
-  const bundle = path.join(root, "plugins/codex-nerd/server/index.js");
+  const bundle = path.join(root, "server/index.js");
   if (!fs.existsSync(bundle)) {
-    mismatches.push("plugins/codex-nerd/server/index.js (missing; run pnpm build)");
+    mismatches.push("server/index.js (missing; run pnpm build)");
   } else {
     const result = spawnSync(process.execPath, [bundle, "--version"], { encoding: "utf8" });
     if (result.status !== 0 || result.stdout.trim() !== version) {
-      mismatches.push(
-        `plugins/codex-nerd/server/index.js (reports ${JSON.stringify(result.stdout.trim())})`,
-      );
+      mismatches.push(`server/index.js (reports ${JSON.stringify(result.stdout.trim())})`);
     }
   }
 

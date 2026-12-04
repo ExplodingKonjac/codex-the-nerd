@@ -24,7 +24,7 @@
     "check:models": "node scripts/check-models.mjs",
     "test:plugin": "node scripts/smoke-plugin.mjs",
     "e2e": "node scripts/e2e.mjs",
-    "doctor": "node plugins/codex-nerd/server/index.js doctor"
+    "doctor": "node server/index.js doctor"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.4",

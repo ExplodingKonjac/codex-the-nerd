@@ -32,7 +32,7 @@ once with `approvals: "never"` and returns a warning.
 
 ### Claude Code
 
-- Plugin MCP tools are named `mcp__plugin_codex-nerd_codex__<tool>`.
+- Plugin MCP tools are named `mcp__plugin_codex-the-nerd_codex__<tool>`.
 - Tool search is on by default; the server's instructions and tool descriptions
   are discoverable by search.
 - Use `wait_subagent` or `wait_subagents` to check task status and retrieve final reports.
@@ -48,12 +48,12 @@ once with `approvals: "never"` and returns a warning.
   value also bounds connection/listing time.
 - MCP tools may be lazily discovered; allow `mcp(codex/*)` if per-call Ask
   prompts interrupt the workflow.
-- `agy plugin validate plugins/codex-nerd --strict` passes with only notes.
+- `agy plugin validate .` passes (with only the expected `AGENTS.md` note/warning when validating from the repository root).
 
 ### OpenCode
 
 - Configured manually: add a local MCP server whose command is
-  `["node", "<checkout>/plugins/codex-nerd/server/index.js", "mcp"]`.
+  `["node", "<checkout>/server/index.js", "mcp"]`.
 - Tools are named `<server>_<tool>` → `codex_spawn_subagent`, etc.
 - Code Mode is the default; tools are grouped under `codex`.
 - Set `timeout.execution` to 15 minutes to match the other hosts.

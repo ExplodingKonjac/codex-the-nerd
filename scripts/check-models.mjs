@@ -5,7 +5,7 @@ import path from "node:path";
 import process from "node:process";
 
 const root = path.resolve(import.meta.dirname, "..");
-const cli = path.join(root, "plugins/codex-nerd/server/index.js");
+const cli = path.join(root, "server/index.js");
 
 if (!fs.existsSync(cli)) {
   console.error("Build the plugin bundle first: pnpm build");
