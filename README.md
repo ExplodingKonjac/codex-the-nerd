@@ -137,7 +137,7 @@ codex-the-nerd (Node/TypeScript)
 Codex (auto-review, workspace sandbox, model catalog)
 ```
 
-The repository is also a **fusion plugin package**: the repository root is simultaneously a Claude Code plugin (and marketplace), an Antigravity plugin, and a portable Agent Plugins v1 package, sharing one set of skills (`plugins/codex-nerd` symlinks to `..` for legacy path compatibility). The same directory ships the single-file server bundle at `server/index.js`, so the plugin has no registry dependency. See [docs/architecture.md](docs/architecture.md).
+The repository is also a **fusion plugin package**: the repository root is simultaneously a Claude Code plugin (and marketplace), an Antigravity plugin, and a portable Agent Plugins v1 package, sharing one set of skills. The same directory ships the single-file server bundle at `server/index.js`, so the plugin has no registry dependency. See [docs/architecture.md](docs/architecture.md).
 
 ## Development
 

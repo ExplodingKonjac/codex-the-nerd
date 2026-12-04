@@ -138,16 +138,6 @@ function runValidator(label, command, args) {
   }
 }
 
-const symlinkPath = path.join(root, "plugins/codex-nerd");
-try {
-  const stat = fs.lstatSync(symlinkPath);
-  if (!stat.isSymbolicLink() || fs.readlinkSync(symlinkPath) !== "..") {
-    errors.push("plugins/codex-nerd must be a symlink to ..");
-  }
-} catch {
-  errors.push("plugins/codex-nerd symlink is missing");
-}
-
 runValidator("claude plugin & marketplace validate", "claude", ["plugin", "validate", "."]);
 runValidator("agy plugin validate", "agy", ["plugin", "validate", "."]);
 

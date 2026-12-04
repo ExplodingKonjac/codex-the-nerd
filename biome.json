@@ -15,8 +15,7 @@
       "!mcp.json",
       "!mcp_config.json",
       "!.mcp.json",
-      "!.claude-plugin",
-      "!plugins"
+      "!.claude-plugin"
     ]
   },
   "formatter": {

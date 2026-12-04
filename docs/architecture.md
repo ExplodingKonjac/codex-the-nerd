@@ -94,7 +94,7 @@ The generated protocol types are vendored from `codex-cli 0.172.0` under `packag
 
 ## Plugin fusion
 
-The repository root is one body read three ways (with `plugins/codex-nerd` symlinked to `..` for legacy paths):
+The repository root is one body read three ways:
 
 - **Claude Code**: `.claude-plugin/plugin.json`, `.mcp.json`, and the shared `skills/` scan.
 - **Antigravity native**: root `plugin.json`, `mcp_config.json`, `skills/`, `rules/`.
