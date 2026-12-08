@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "codex-the-nerd",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Offload heavy lifting — search, research, coding, debugging, review, tests, and verification — to Codex subagents while keeping direction, quality, and taste in the main agent. Includes Astra/Sol/Terra model routing.",
   "author": {
     "name": "codex-the-nerd contributors"
