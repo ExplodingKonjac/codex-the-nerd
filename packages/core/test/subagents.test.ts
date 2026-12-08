@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadConfig, type NerdConfig } from "../src/config";
 import { NerdError } from "../src/errors";
 import { silentLogger } from "../src/logger";
+import type { ThreadItem } from "../src/protocol";
 import { SessionManager } from "../src/session/manager";
 import { SubagentManager } from "../src/subagents/manager";
 import { FakeCodexClient } from "./helpers/fake-client";
@@ -222,6 +223,56 @@ describe("persistent subagents", () => {
     expect(historyCalls(fake).map(({ params }) => params)).toEqual([
       { threadId: thread.id, limit: 10, sortDirection: "desc" },
     ]);
+  });
+
+  it("handles blank tool errors, empty file changes, and unusual preview text", async () => {
+    const { connect, fake, internal } = await fixture();
+    const manager = connect();
+    const { subagent_id } = await manager.spawn({ task: "inspect", title: "activity edges" });
+    const { thread, turn } = internal("activity edges");
+    const items: ThreadItem[] = [
+      {
+        type: "mcpToolCall",
+        id: "tool",
+        server: "docs",
+        environmentId: null,
+        tool: "search",
+        status: "failed",
+        arguments: null,
+        appContext: null,
+        mcpAppUi: null,
+        pluginId: null,
+        readOnlyHint: null,
+        result: null,
+        error: { message: " \t\n " },
+        durationMs: null,
+      },
+      { type: "fileChange", id: "empty-files", status: "failed", changes: [] },
+      {
+        type: "fileChange",
+        id: "odd-path",
+        status: "completed",
+        changes: [
+          {
+            path: path.join(thread.cwd, "two  spaces\nnext.txt"),
+            kind: { type: "add" },
+            diff: "+ hidden\n",
+          },
+        ],
+      },
+      { type: "plan", id: "unicode", text: `${"a".repeat(198)}🙂next` },
+    ];
+    fake.turnItems.set(turn.id, items);
+
+    expect(await manager.history(subagent_id)).toEqual({
+      items: [
+        { type: "plan", summary: `${"a".repeat(198)}…` },
+        { type: "file_change", status: "completed", summary: 'add "two  spaces\\nnext.txt"' },
+        { type: "file_change", status: "failed", summary: "(no paths recorded)" },
+        { type: "mcp_tool_call", status: "failed", summary: "docs/search" },
+      ],
+      next_cursor: null,
+    });
   });
 
   it("opens a version 1 database and reads legacy history through the separate tool", async () => {

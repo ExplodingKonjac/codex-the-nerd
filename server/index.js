@@ -7918,7 +7918,7 @@ var SERVER_INSTRUCTIONS = `codex-the-nerd gives you Codex subagents for all exec
 
 Workflow:
 1. Call spawn_subagent with a clear, tailored task brief (goal, scope, acceptance criteria or expected output, constraints, and evidence you expect). Use access="read-only" for search, research, review, and verification (safe to parallelize); use access="workspace-write" for edits.
-2. Keep the returned subagent_id. Call wait_subagent or wait_subagents for status and final reports. For saved commands or file changes, call get_subagent_history with an explicit limit (1\u2013100).
+2. Keep the returned subagent_id. Call wait_subagent or wait_subagents for status and final reports. Call get_subagent_history for a brief activity summary of recent commands, touched files, tool calls, and short message previews, with an optional limit (default 10, max 100).
 3. Gatekeep the result: inspect diffs, cited file:line references, and command evidence; evaluate quality and taste before accepting.
 4. Use send_input to continue or refine a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
 
@@ -7937,6 +7937,27 @@ var LIMITS = {
   transcriptItems: 30,
   transcriptMax: 100
 };
+var HISTORY_LIMITS = {
+  command: 160,
+  userMessage: 160,
+  agentMessage: 240,
+  reviewResult: 240,
+  plan: 200,
+  webSearch: 160,
+  error: 120,
+  maxFiles: 5
+};
+function summarizeText(text, max) {
+  const line = (text ?? "").replace(/\s+/g, " ").trim();
+  if (line.length <= max) return line;
+  const preview = line.slice(0, max - 1).replace(new RegExp("\\p{Surrogate}$", "u"), "");
+  return `${preview}\u2026`;
+}
+function historyPath(candidate, workspace2) {
+  const relative = workspaceRelativePath(candidate, workspace2);
+  if (!/[\r\n\u2028\u2029]/.test(relative)) return relative;
+  return JSON.stringify(relative).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+}
 function shorten(text, max) {
   if (!text) return void 0;
   if (text.length <= max) return text;
@@ -8011,44 +8032,54 @@ function recordFinalAnswer(turn, item) {
   return true;
 }
 function publicHistoryItem(item, workspace2) {
-  const times = {
-    started_at: isoFromMs(item.startedAtMs),
-    completed_at: isoFromMs(item.completedAtMs)
-  };
   switch (item.type) {
     case "userMessage": {
-      const text = item.content.map((input) => input.type === "text" ? input.text : `[${input.type}]`).join("\n");
-      return { type: "user_message", ...times, text };
+      const text = item.content.map((input) => {
+        if (input.type === "text") return input.text;
+        if (input.type === "localImage") return "[image]";
+        if (input.type === "localAudio") return "[audio]";
+        return `[${input.type}]`;
+      }).join("\n");
+      return {
+        type: "user_message",
+        summary: summarizeText(text, HISTORY_LIMITS.userMessage) || "(empty)"
+      };
     }
-    case "agentMessage":
-      return {
-        type: "agent_message",
-        ...times,
-        text: item.text,
-        phase: item.phase ?? null
-      };
+    case "agentMessage": {
+      const preview = summarizeText(item.text, HISTORY_LIMITS.agentMessage);
+      const summary = item.phase != null ? `[${item.phase}]${preview ? ` ${preview}` : ""}` : preview;
+      return { type: "agent_message", summary };
+    }
     case "exitedReviewMode":
-      return { type: "review_result", ...times, text: item.review };
-    case "commandExecution":
       return {
-        type: "command",
-        ...times,
-        command: item.command,
-        status: item.status,
-        exit_code: item.exitCode,
-        output: item.aggregatedOutput ?? null
+        type: "review_result",
+        summary: summarizeText(item.review, HISTORY_LIMITS.reviewResult)
       };
-    case "fileChange":
+    case "commandExecution": {
+      const cmd = summarizeText(item.command, HISTORY_LIMITS.command);
+      const summary = item.exitCode != null ? `${cmd} (exit ${item.exitCode})` : cmd;
+      return { type: "command", status: item.status, summary };
+    }
+    case "fileChange": {
+      const files = item.changes.slice(0, HISTORY_LIMITS.maxFiles).map((change) => `${patchKindLabel(change.kind)} ${historyPath(change.path, workspace2)}`).join(", ");
+      const summary = files || "(no paths recorded)";
+      const remaining = item.changes.length - HISTORY_LIMITS.maxFiles;
       return {
         type: "file_change",
-        ...times,
         status: item.status,
-        changes: item.changes.map((change) => ({
-          path: workspaceRelativePath(change.path, workspace2),
-          kind: patchKindLabel(change.kind),
-          diff: change.diff
-        }))
+        summary: remaining > 0 ? `${summary} (+${remaining} more)` : summary
       };
+    }
+    case "mcpToolCall": {
+      const target = `${item.server}/${item.tool}`;
+      const detail = summarizeText(item.error?.message, HISTORY_LIMITS.error);
+      const summary = detail ? `${target} \u2014 ${detail}` : target;
+      return { type: "mcp_tool_call", status: item.status, summary };
+    }
+    case "webSearch":
+      return { type: "web_search", summary: summarizeText(item.query, HISTORY_LIMITS.webSearch) };
+    case "plan":
+      return { type: "plan", summary: summarizeText(item.text, HISTORY_LIMITS.plan) };
     default:
       return null;
   }
@@ -9885,6 +9916,7 @@ function decodeCursor(cursor, home, workspace2) {
 
 // packages/core/src/subagents/manager.ts
 var MAX_BATCH = 20;
+var HISTORY_DEFAULT = 10;
 var HISTORY_MAX = 100;
 var POLL_MS = 500;
 var LOCK_RETRY_MS = 25;
@@ -10016,7 +10048,7 @@ var SubagentManager = class {
     }
     return { results: await this.observe(ids, options) };
   }
-  async history(id2, limit, cursor) {
+  async history(id2, limit = HISTORY_DEFAULT, cursor) {
     if (!Number.isInteger(limit) || limit < 1 || limit > HISTORY_MAX) {
       throw new NerdError("invalid_input", `Provide a history limit from 1 to ${HISTORY_MAX}.`);
     }
@@ -24830,31 +24862,20 @@ var statusShape = {
 };
 var status2 = external_exports.object(statusShape);
 var waitShape = { ...statusShape, report: external_exports.string().optional() };
-var historyTimes = { started_at: external_exports.string().nullable(), completed_at: external_exports.string().nullable() };
-var historyItem = external_exports.discriminatedUnion("type", [
-  external_exports.object({ type: external_exports.literal("user_message"), ...historyTimes, text: external_exports.string() }),
-  external_exports.object({
-    type: external_exports.literal("agent_message"),
-    ...historyTimes,
-    text: external_exports.string(),
-    phase: external_exports.string().nullable()
-  }),
-  external_exports.object({ type: external_exports.literal("review_result"), ...historyTimes, text: external_exports.string() }),
-  external_exports.object({
-    type: external_exports.literal("command"),
-    ...historyTimes,
-    command: external_exports.string(),
-    status: external_exports.string(),
-    exit_code: external_exports.number().nullable(),
-    output: external_exports.string().nullable()
-  }),
-  external_exports.object({
-    type: external_exports.literal("file_change"),
-    ...historyTimes,
-    status: external_exports.string(),
-    changes: external_exports.array(external_exports.object({ path: external_exports.string(), kind: external_exports.string(), diff: external_exports.string() }))
-  })
-]);
+var historyItem = external_exports.object({
+  type: external_exports.enum([
+    "user_message",
+    "agent_message",
+    "review_result",
+    "command",
+    "file_change",
+    "mcp_tool_call",
+    "web_search",
+    "plan"
+  ]),
+  summary: external_exports.string(),
+  status: external_exports.string().optional()
+});
 var readonly2 = { readOnlyHint: true, idempotentHint: true };
 var writes = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 function result(data, text, isError = false) {
@@ -24872,6 +24893,14 @@ function renderReport(entry) {
   return entry.report === void 0 ? renderStatus(entry) : `${renderStatus(entry)}
 
 ${entry.report}`;
+}
+function renderHistory(data) {
+  const lines = data.items.map((item) => {
+    const tag = item.status ? `${item.type}:${item.status}` : item.type;
+    return `[${tag}] ${item.summary}`;
+  });
+  if (data.next_cursor) lines.push(`Next cursor \u2014 ${data.next_cursor}`);
+  return lines.join("\n") || "No activity recorded.";
 }
 function registerTools({
   server,
@@ -24971,10 +25000,10 @@ function registerTools({
   server.registerTool(
     "get_subagent_history",
     {
-      description: "Read one bounded page of a subagent's saved messages, commands, and file changes, newest first. Supply a limit on every call and pass next_cursor to read older records.",
+      description: "Read a brief activity summary of a subagent's recent messages, commands, file changes, and tool calls, newest first. Pass next_cursor as cursor to read older activity.",
       inputSchema: {
         subagent_id: id,
-        limit: external_exports.number().int().min(1).max(HISTORY_MAX),
+        limit: external_exports.number().int().min(1).max(HISTORY_MAX).default(HISTORY_DEFAULT),
         cursor: external_exports.string().uuid().optional()
       },
       outputSchema: {
@@ -24983,10 +25012,7 @@ function registerTools({
       },
       annotations: readonly2
     },
-    (args) => respond(
-      () => manager.history(args.subagent_id, args.limit, args.cursor),
-      (data) => JSON.stringify(data, null, 2)
-    )
+    (args) => respond(() => manager.history(args.subagent_id, args.limit, args.cursor), renderHistory)
   );
   server.registerTool(
     "interrupt_subagent",

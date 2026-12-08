@@ -213,7 +213,7 @@ export function registerTools({
     "get_subagent_history",
     {
       description:
-        "Read a brief activity summary of a subagent's recent messages, commands, file changes, and tool calls, newest first. Useful for checking what a subagent is currently doing without dumping full logs or diffs.",
+        "Read a brief activity summary of a subagent's recent messages, commands, file changes, and tool calls, newest first. Pass next_cursor as cursor to read older activity.",
       inputSchema: {
         subagent_id: id,
         limit: z.number().int().min(1).max(HISTORY_MAX).default(HISTORY_DEFAULT),

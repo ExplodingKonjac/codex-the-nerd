@@ -83,21 +83,26 @@ try {
   const recovered = await call("wait_subagent", { subagent_id: id });
   assert.equal(recovered.report, `Report for ${task}`);
   const page = await call("get_subagent_history", { subagent_id: id, limit: 1 });
-  assert.deepEqual(page.items[0], {
-    type: "agent_message",
-    summary: `[final_answer] ${recovered.report.slice(0, 239)}…`,
-  });
+  assert.deepEqual(page.items, [
+    {
+      type: "agent_message",
+      summary: `[final_answer] ${recovered.report.slice(0, 239)}…`,
+    },
+  ]);
+  assert.ok(page.next_cursor);
   const older = await call("get_subagent_history", {
     subagent_id: id,
     limit: 1,
     cursor: page.next_cursor,
   });
-  assert.deepEqual(older.items[0], {
-    type: "command",
-    status: "failed",
-    summary: "check (exit 7)",
+  assert.deepEqual(older, {
+    items: [{ type: "command", status: "failed", summary: "check (exit 7)" }],
+    next_cursor: null,
   });
-  assert.equal(older.next_cursor, null);
+  assert.deepEqual(await call("get_subagent_history", { subagent_id: id }), {
+    items: [...page.items, ...older.items],
+    next_cursor: null,
+  });
   assert.ok((await call("list_subagents")).subagents.some((entry) => entry.subagent_id === id));
   await call("send_input", { subagent_id: id, message: "follow up" });
   const followUp = await call("wait_subagent", { subagent_id: id, timeout_seconds: 3 });

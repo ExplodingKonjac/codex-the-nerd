@@ -27,13 +27,15 @@ const manager = {
     };
   },
   async history(id: string, limit: number, cursor?: string) {
-    if (id !== "one" || limit !== 10 || cursor) return { items: [], next_cursor: null };
+    if (id === "one" && limit === 1 && cursor === historyCursor) {
+      return { items: [], next_cursor: null };
+    }
     return {
       items: [
         { type: "agent_message", summary: "[final_answer] Done" },
         { type: "command", status: "failed", summary: "verify (exit 7)" },
       ],
-      next_cursor: historyCursor,
+      next_cursor: id === "one" && limit === 10 && cursor === undefined ? historyCursor : null,
     };
   },
 } as never;
@@ -95,6 +97,7 @@ describe("MCP server surface", () => {
       maximum: 100,
       default: 10,
     });
+    expect(history?.description).toContain("Pass next_cursor as cursor");
     expect(history?.outputSchema?.properties?.items).toMatchObject({
       type: "array",
       items: {
@@ -164,7 +167,7 @@ describe("MCP server surface", () => {
     ]);
     const empty = await client.callTool({
       name: "get_subagent_history",
-      arguments: { subagent_id: "one", cursor: historyCursor },
+      arguments: { subagent_id: "one", limit: 1, cursor: historyCursor },
     });
     expect(empty.structuredContent).toEqual({ items: [], next_cursor: null });
     expect(empty.content).toEqual([{ type: "text", text: "No activity recorded." }]);

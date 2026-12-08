@@ -15,7 +15,7 @@ The process that started a running task controls steering and interruption.
 Other MCP processes sharing the state directory can list IDs and check saved
 status. After a restart, a positive wait can read the latest saved snapshot,
 and `send_input` can continue a saved conversation. Use `get_subagent_history`
-to inspect conversations from before task snapshots were introduced.
+to preview activity even for conversations saved before task snapshots.
 
 If Codex does not confirm a submission, wait on the same ID. The server checks
 whether a new task appeared before accepting more input. If a submission stays

@@ -48,7 +48,16 @@ export interface HistoryEntry {
 
 function summarizeText(text: string | null | undefined, max: number): string {
   const line = (text ?? "").replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+  if (line.length <= max) return line;
+  // A cut between UTF-16 surrogates must not expose half a character.
+  const preview = line.slice(0, max - 1).replace(/\p{Surrogate}$/u, "");
+  return `${preview}…`;
+}
+
+function historyPath(candidate: string, workspace: string): string {
+  const relative = workspaceRelativePath(candidate, workspace);
+  if (!/[\r\n\u2028\u2029]/.test(relative)) return relative;
+  return JSON.stringify(relative).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 }
 
 export function shorten(text: string | null | undefined, max: number): string | undefined {
@@ -203,20 +212,20 @@ export function publicHistoryItem(item: ThreadItem, workspace: string): HistoryE
     case "fileChange": {
       const files = item.changes
         .slice(0, HISTORY_LIMITS.maxFiles)
-        .map(
-          (change) =>
-            `${patchKindLabel(change.kind)} ${workspaceRelativePath(change.path, workspace)}`,
-        )
+        .map((change) => `${patchKindLabel(change.kind)} ${historyPath(change.path, workspace)}`)
         .join(", ");
+      const summary = files || "(no paths recorded)";
       const remaining = item.changes.length - HISTORY_LIMITS.maxFiles;
-      const summary = remaining > 0 ? `${files} (+${remaining} more)` : files;
-      return { type: "file_change", status: item.status, summary };
+      return {
+        type: "file_change",
+        status: item.status,
+        summary: remaining > 0 ? `${summary} (+${remaining} more)` : summary,
+      };
     }
     case "mcpToolCall": {
       const target = `${item.server}/${item.tool}`;
-      const summary = item.error?.message
-        ? `${target} — ${summarizeText(item.error.message, HISTORY_LIMITS.error)}`
-        : target;
+      const detail = summarizeText(item.error?.message, HISTORY_LIMITS.error);
+      const summary = detail ? `${target} — ${detail}` : target;
       return { type: "mcp_tool_call", status: item.status, summary };
     }
     case "webSearch":

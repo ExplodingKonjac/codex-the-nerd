@@ -55,8 +55,9 @@ Users need Node.js ≥ 22.13 and a Codex installation.
   submission is reconciled against the last known task before retrying.
 - Live notifications update the latest task snapshot. Wait operations read
   memory or SQLite and share one deadline across the batch.
-- `get_subagent_history` reads one caller-sized page of saved Codex records.
-  Public records include messages, command results, and file changes.
+- `get_subagent_history` summarizes one page of saved Codex records, with a
+  default page size of 10. The feed includes message previews, command exit
+  codes, touched paths, and tool calls.
 - On reconnect, history is readable by the registered ID. Continued tasks
   use `thread/resume` before dispatch.
 
