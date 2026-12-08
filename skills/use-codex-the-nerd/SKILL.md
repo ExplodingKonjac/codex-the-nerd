@@ -63,7 +63,14 @@ Compose the `task` prompt to fit the job, explicitly covering:
 - **Execution / coding subagents**: May write or update tests as part of implementation, but the prompt **MUST explicitly forbid running any form of tests** (no unit, integration, or E2E execution). Keep coders focused on clean implementation rather than test-run loops.
 - **Review subagents**: Write or supplement tests as needed (`access: "workspace-write"` when editing tests), **statically review test correctness** (verify assertions, edge cases, mocks, and that tests genuinely prove the intended behavior), run tests **strictly once**, and combine that single test result with static analysis to report **all issues in one comprehensive pass**.
 
-### Step 4: Track, Inspect & Redirect (`wait_subagent`, `wait_subagents`, `get_subagent_history`, `interrupt_subagent`)
+### Step 4: Notify the User on Dispatch
+
+Host UIs often collapse tool calls, leaving the user unsure whether work was actually delegated to Codex.
+
+- **Emit a brief one-line status note**: Whenever calling `spawn_subagent`, `send_input`, or `interrupt_subagent`, include a concise visible message to the user in the same turn stating the model tier (`sol` / `astra` / `terra`), access mode (or that an existing session is being reused), and a short summary of the delegated task.
+- **Keep it unobtrusive**: Do not spam status notes on routine `wait_subagent`, `wait_subagents`, or `get_subagent_history` polls; briefly note what Codex handled and what you verified in the final response.
+
+### Step 5: Track, Inspect & Redirect (`wait_subagent`, `wait_subagents`, `get_subagent_history`, `interrupt_subagent`)
 
 - Save every returned `subagent_id`; recover lost IDs with `list_subagents`.
 - Call `get_subagent_history` for a brief activity check with command summaries, touched files, and message previews. The optional `limit` defaults to 10 and caps at 100.
