@@ -19,6 +19,38 @@ export const LIMITS = {
   transcriptMax: 100,
 } as const;
 
+const HISTORY_LIMITS = {
+  command: 160,
+  userMessage: 160,
+  agentMessage: 240,
+  reviewResult: 240,
+  plan: 200,
+  webSearch: 160,
+  error: 120,
+  maxFiles: 5,
+} as const;
+
+export type HistoryEntryType =
+  | "user_message"
+  | "agent_message"
+  | "review_result"
+  | "command"
+  | "file_change"
+  | "mcp_tool_call"
+  | "web_search"
+  | "plan";
+
+export interface HistoryEntry {
+  type: HistoryEntryType;
+  summary: string;
+  status?: string;
+}
+
+function summarizeText(text: string | null | undefined, max: number): string {
+  const line = (text ?? "").replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
 export function shorten(text: string | null | undefined, max: number): string | undefined {
   if (!text) return undefined;
   if (text.length <= max) return text;
@@ -136,47 +168,61 @@ export function recordFinalAnswer(turn: TurnState, item: ThreadItem): boolean {
   return true;
 }
 
-export function publicHistoryItem(item: ThreadItem, workspace: string) {
-  const times = {
-    started_at: isoFromMs(item.startedAtMs),
-    completed_at: isoFromMs(item.completedAtMs),
-  };
+export function publicHistoryItem(item: ThreadItem, workspace: string): HistoryEntry | null {
   switch (item.type) {
     case "userMessage": {
       const text = item.content
-        .map((input) => (input.type === "text" ? input.text : `[${input.type}]`))
+        .map((input) => {
+          if (input.type === "text") return input.text;
+          if (input.type === "localImage") return "[image]";
+          if (input.type === "localAudio") return "[audio]";
+          return `[${input.type}]`;
+        })
         .join("\n");
-      return { type: "user_message" as const, ...times, text };
+      return {
+        type: "user_message",
+        summary: summarizeText(text, HISTORY_LIMITS.userMessage) || "(empty)",
+      };
     }
-    case "agentMessage":
-      return {
-        type: "agent_message" as const,
-        ...times,
-        text: item.text,
-        phase: item.phase ?? null,
-      };
+    case "agentMessage": {
+      const preview = summarizeText(item.text, HISTORY_LIMITS.agentMessage);
+      const summary =
+        item.phase != null ? `[${item.phase}]${preview ? ` ${preview}` : ""}` : preview;
+      return { type: "agent_message", summary };
+    }
     case "exitedReviewMode":
-      return { type: "review_result" as const, ...times, text: item.review };
-    case "commandExecution":
       return {
-        type: "command" as const,
-        ...times,
-        command: item.command,
-        status: item.status,
-        exit_code: item.exitCode,
-        output: item.aggregatedOutput ?? null,
+        type: "review_result",
+        summary: summarizeText(item.review, HISTORY_LIMITS.reviewResult),
       };
-    case "fileChange":
-      return {
-        type: "file_change" as const,
-        ...times,
-        status: item.status,
-        changes: item.changes.map((change) => ({
-          path: workspaceRelativePath(change.path, workspace),
-          kind: patchKindLabel(change.kind),
-          diff: change.diff,
-        })),
-      };
+    case "commandExecution": {
+      const cmd = summarizeText(item.command, HISTORY_LIMITS.command);
+      const summary = item.exitCode != null ? `${cmd} (exit ${item.exitCode})` : cmd;
+      return { type: "command", status: item.status, summary };
+    }
+    case "fileChange": {
+      const files = item.changes
+        .slice(0, HISTORY_LIMITS.maxFiles)
+        .map(
+          (change) =>
+            `${patchKindLabel(change.kind)} ${workspaceRelativePath(change.path, workspace)}`,
+        )
+        .join(", ");
+      const remaining = item.changes.length - HISTORY_LIMITS.maxFiles;
+      const summary = remaining > 0 ? `${files} (+${remaining} more)` : files;
+      return { type: "file_change", status: item.status, summary };
+    }
+    case "mcpToolCall": {
+      const target = `${item.server}/${item.tool}`;
+      const summary = item.error?.message
+        ? `${target} — ${summarizeText(item.error.message, HISTORY_LIMITS.error)}`
+        : target;
+      return { type: "mcp_tool_call", status: item.status, summary };
+    }
+    case "webSearch":
+      return { type: "web_search", summary: summarizeText(item.query, HISTORY_LIMITS.webSearch) };
+    case "plan":
+      return { type: "plan", summary: summarizeText(item.text, HISTORY_LIMITS.plan) };
     default:
       return null;
   }

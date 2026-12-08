@@ -66,7 +66,7 @@ Compose the `task` prompt to fit the job, explicitly covering:
 ### Step 4: Track, Inspect & Redirect (`wait_subagent`, `wait_subagents`, `get_subagent_history`, `interrupt_subagent`)
 
 - Save every returned `subagent_id`; recover lost IDs with `list_subagents`.
-- Call `get_subagent_history` with an explicit `limit` to inspect saved commands, exit codes, and file changes.
+- Call `get_subagent_history` for a brief activity check with command summaries, touched files, and message previews. The optional `limit` defaults to 10 and caps at 100.
 - To redirect a running task, steer (`send_input` with `steer: true`) or call `interrupt_subagent`, wait until `interrupted`, then send a clean assignment.
 
 ## 4. Gatekeeping, Rework & Translation (Mandatory)
@@ -77,7 +77,7 @@ Compose the `task` prompt to fit the job, explicitly covering:
 
 GPT models frequently over-index on minutiae, chase irrelevant theoretical edge cases, or bury the actual answer under walls of pedantic caveats.
 
-- **Verify claims**: Inspect cited `file:line` references, workspace diffs, and `get_subagent_history` evidence (or run an independent `read-only` verification subagent on high-stakes changes).
+- **Verify claims**: Use `get_subagent_history` to spot relevant activity. Verify claims against cited `file:line` references and workspace diffs, or run an independent `read-only` verification subagent on high-stakes changes.
 - **Cut the noise**: Discard tangential nitpicks, speculative edge cases that do not apply, and over-complicated framing.
 - **Redirect if off-track**: If a report misses the user's real question or disappears down a rabbit hole, challenge the reasoning and send a focused follow-up via `send_input`.
 
@@ -103,7 +103,7 @@ GPT output is often unnatural, overly formal, jargon-heavy, or hard for humans t
 | **Implementation**             | `workspace-write`                                              | `sol` (`terra` for boilerplate/renames; `astra` if hard)             | Clear goal, checkable criteria, hard constraints, minimal coherent diff. Writing tests is allowed, but **prompt must explicitly forbid running any tests**. Audit diff for spaghetti/over-engineering and rework via `send_input` if needed.                                                                |
 | **Debugging**                  | `workspace-write`                                              | `sol` (`astra` for concurrency/memory/cross-service)                 | Exact repro context, observed vs. expected behavior, error/stack trace, constraints (do not weaken tests or break APIs). Require stated root cause and minimal fix; **forbid running tests** (defer single test run to review).                                                                             |
 | **Code Review**                | `read-only` (`workspace-write` if writing/supplementing tests) | `sol` (`astra` for subtle/security-sensitive changes)                | Exact diff/commit/branch scope and review criteria. Write/supplement tests if needed, **statically review test correctness**, run tests **only once**, and report all severity-ranked findings (`file:line`, failure scenario, suggested fix) in one pass. Filter out pedantic noise and verify cited code. |
-| **Verification**               | `read-only`                                                    | `sol` (`astra` for reasoning-heavy checks)                           | Exact claim and commands/artifacts to verify. Require `pass`, `fail`, or `blocked` with raw evidence. Compare report against saved evidence from `get_subagent_history`.                                                                                                                                    |
+| **Verification**               | `read-only`                                                    | `sol` (`astra` for reasoning-heavy checks)                           | Exact claim and commands/artifacts to verify. Require `pass`, `fail`, or `blocked` with raw evidence. Use `get_subagent_history` for a brief check of recent activity.                                                                                                                                       |
 | **Algorithm / Hard Reasoning** | `workspace-write`                                              | `astra` (`sol` for standard problems)                                | Full statement, I/O format, constraints, samples. Require approach, complexity analysis, proof sketch, and clean implementation; **forbid running tests** (defer single-run execution to review).                                                                                                           |
 
 _Tool name prefixes vary by host: Claude Code exposes `mcp__plugin_codex-the-nerd_codex__<tool>`, OpenCode exposes `codex_<tool>`, and Antigravity exposes the `codex` MCP server tools directly._

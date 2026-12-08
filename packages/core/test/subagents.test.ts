@@ -104,7 +104,7 @@ describe("persistent subagents", () => {
     });
   });
 
-  it("reads one requested page of history with complete records and scoped cursors", async () => {
+  it("paginates brief history summaries with scoped cursors", async () => {
     const { connect, fake, internal } = await fixture();
     const manager = connect();
     const { subagent_id } = await manager.spawn({ task: "inspect", title: "paged" });
@@ -118,8 +118,8 @@ describe("persistent subagents", () => {
       files: [{ path: path.join(thread.cwd, "file.txt"), diff }],
     });
     const first = await manager.history(subagent_id, 1);
-    expect(first.items).toMatchObject([
-      { type: "file_change", changes: [{ path: "file.txt", diff }] },
+    expect(first.items).toEqual([
+      { type: "file_change", status: "completed", summary: "update file.txt" },
     ]);
     expect(first.next_cursor).toBeTruthy();
     await expect(
@@ -127,13 +127,15 @@ describe("persistent subagents", () => {
     ).rejects.toMatchObject({
       code: "invalid_input",
     });
-    await expect(manager.history(subagent_id, 101)).rejects.toMatchObject({
-      code: "invalid_input",
-    });
+    for (const limit of [0, 101]) {
+      await expect(manager.history(subagent_id, limit)).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+    }
     const second = await manager.history(subagent_id, 2, first.next_cursor as string);
-    expect(second.items).toMatchObject([
-      { type: "command", command: "verify", exit_code: 7, output },
-      { type: "agent_message", text: "Done" },
+    expect(second.items).toEqual([
+      { type: "command", status: "failed", summary: "verify (exit 7)" },
+      { type: "agent_message", summary: "Done" },
     ]);
     expect(second.next_cursor).toBeNull();
     expect(historyCalls(fake).map(({ params }) => params)).toEqual([
@@ -141,6 +143,85 @@ describe("persistent subagents", () => {
       { threadId: thread.id, limit: 2, sortDirection: "desc", cursor: "1" },
     ]);
     expect(JSON.stringify([first, second])).not.toContain(turn.id);
+  });
+
+  it("defaults to 10 saved records and summarizes supported activity in single lines", async () => {
+    const { connect, fake, internal } = await fixture();
+    const manager = connect();
+    const { subagent_id } = await manager.spawn({ task: "inspect", title: "activity" });
+    const { thread, turn } = internal("activity");
+    fake.turnItems.set(turn.id, [
+      {
+        type: "userMessage",
+        id: "user",
+        startedAtMs: 100,
+        completedAtMs: 200,
+        content: [
+          { type: "localImage", path: "/tmp/image.png" },
+          { type: "audio", url: "https://example.com/audio" },
+          { type: "mention", name: "Notes", path: "notes.txt" },
+          { type: "text", text: ` \tReview\n\n  ${"u".repeat(160)} ` },
+        ],
+      },
+      {
+        type: "agentMessage",
+        id: "agent",
+        phase: "commentary",
+        text: ` \nRunning\t  ${"a".repeat(240)} `,
+      },
+      { type: "exitedReviewMode", id: "review", review: " No\n findings " },
+      {
+        type: "fileChange",
+        id: "files",
+        status: "completed",
+        changes: Array.from({ length: 7 }, (_, index) => ({
+          path: path.join(thread.cwd, `file${index + 1}.txt`),
+          kind: { type: ["add", "delete"][index] ?? "update" },
+          diff: "+ hidden\n",
+        })),
+      },
+      {
+        type: "mcpToolCall",
+        id: "tool",
+        server: "docs",
+        tool: "search",
+        status: "failed",
+        error: { message: ` \nDenied\t ${"e".repeat(120)} ` },
+      },
+      { type: "webSearch", id: "search", query: " ingest\t logs " },
+      { type: "plan", id: "plan", text: "1. Inspect\n2. Verify" },
+      { type: "userMessage", id: "empty-user", content: [{ type: "text", text: " \n " }] },
+      { type: "agentMessage", id: "empty-agent", phase: "partial_answer", text: " \n " },
+      { type: "reasoning", id: "reasoning", summary: ["internal"] },
+    ]);
+
+    const page = await manager.history(subagent_id);
+    expect(page).toEqual({
+      items: [
+        { type: "agent_message", summary: "[partial_answer]" },
+        { type: "user_message", summary: "(empty)" },
+        { type: "plan", summary: "1. Inspect 2. Verify" },
+        { type: "web_search", summary: "ingest logs" },
+        {
+          type: "mcp_tool_call",
+          status: "failed",
+          summary: `docs/search — Denied ${"e".repeat(112)}…`,
+        },
+        {
+          type: "file_change",
+          status: "completed",
+          summary:
+            "add file1.txt, delete file2.txt, update file3.txt, update file4.txt, update file5.txt (+2 more)",
+        },
+        { type: "review_result", summary: "No findings" },
+        { type: "agent_message", summary: `[commentary] Running ${"a".repeat(231)}…` },
+        { type: "user_message", summary: `[image] [audio] [mention] Review ${"u".repeat(126)}…` },
+      ],
+      next_cursor: null,
+    });
+    expect(historyCalls(fake).map(({ params }) => params)).toEqual([
+      { threadId: thread.id, limit: 10, sortDirection: "desc" },
+    ]);
   });
 
   it("opens a version 1 database and reads legacy history through the separate tool", async () => {
@@ -176,8 +257,8 @@ describe("persistent subagents", () => {
       error: { code: "unavailable" },
     });
     expect(historyCalls(fake)).toEqual([]);
-    expect(await manager.history(id, 1)).toMatchObject({
-      items: [{ text: "older report" }],
+    expect(await manager.history(id, 1)).toEqual({
+      items: [{ type: "agent_message", summary: "older report" }],
       next_cursor: null,
     });
   });

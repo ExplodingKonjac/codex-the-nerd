@@ -15,7 +15,7 @@ Default to offloading execution and legwork to Codex subagents so the main agent
      - **GPT 6.2 Sol** (`sol`, default): general work — codebase research, implementation, review, debugging, tests, verification; best cost/capability.
      - **GPT 6.2 Astra** (`astra`): hardest work, most expensive; only when Sol fails or difficulty is clearly high.
      - **GPT 6.1 Terra** (`terra`): dummy/mechanical work, cheapest; simple lookups, boilerplate, renames, formatting.
-2. Check status and read final reports with `wait_subagent` or `wait_subagents`. For saved command evidence, call `get_subagent_history` with an explicit `limit`.
+2. Check status and read final reports with `wait_subagent` or `wait_subagents`. For a brief activity check, call `get_subagent_history` with an optional `limit` (default 10, max 100).
 3. Gatekeep before reporting: verify diffs, cited `file:line` references, and command output; inspect the implementation from an architectural and software-engineering aesthetic perspective and explicitly decide whether to send it back for rework.
 4. Subagent sessions are **persistent** — leverage their context continuity by reusing an existing `subagent_id` via `send_input` (or recovering it with `list_subagents`) for follow-ups, rework, or related work instead of blindly spawning new subagents; stop a running task with `interrupt_subagent`.
 

@@ -83,13 +83,20 @@ try {
   const recovered = await call("wait_subagent", { subagent_id: id });
   assert.equal(recovered.report, `Report for ${task}`);
   const page = await call("get_subagent_history", { subagent_id: id, limit: 1 });
-  assert.equal(page.items[0].text, recovered.report);
+  assert.deepEqual(page.items[0], {
+    type: "agent_message",
+    summary: `[final_answer] ${recovered.report.slice(0, 239)}…`,
+  });
   const older = await call("get_subagent_history", {
     subagent_id: id,
     limit: 1,
     cursor: page.next_cursor,
   });
-  assert.equal(older.items[0].exit_code, 7);
+  assert.deepEqual(older.items[0], {
+    type: "command",
+    status: "failed",
+    summary: "check (exit 7)",
+  });
   assert.equal(older.next_cursor, null);
   assert.ok((await call("list_subagents")).subagents.some((entry) => entry.subagent_id === id));
   await call("send_input", { subagent_id: id, message: "follow up" });

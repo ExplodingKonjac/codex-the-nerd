@@ -8,7 +8,7 @@ Tool results expose durable `subagent_id` values. Tool names may carry a host-sp
 | `send_input` | `subagent_id`, `message`, optional `steer` | Starts a new task in the conversation. Use `steer: true` to change an active task. |
 | `wait_subagent` | `subagent_id`, optional `timeout_seconds` | Latest state and the full final report when available. |
 | `wait_subagents` | `subagent_ids`, optional `timeout_seconds` | Latest states and available final reports for 1–20 distinct IDs in input order. |
-| `get_subagent_history` | Required `subagent_id` and `limit` (1–100), optional `cursor` | One page of saved messages, command records, and file changes, newest first. |
+| `get_subagent_history` | `subagent_id`, optional `limit` (default 10, max 100) and `cursor` | Brief activity summary with message previews, commands, touched files, and tool calls, newest first. |
 | `interrupt_subagent` | `subagent_id` | Reports whether interruption was requested. Check the resulting state with a wait tool. |
 | `list_subagents` | optional `workspace`, `limit`, `cursor` | Finds registered tasks in the workspace and its subdirectories. Default page size 20. Pass `next_cursor` to continue. |
 
@@ -22,13 +22,16 @@ wait leaves the tasks running.
 
 Wait takes its final report from the latest saved task snapshot. A terminal
 task can have no `report`, for example if it was interrupted before sending
-a final reply. Use `get_subagent_history` to inspect older tasks, commands,
-command output, and file changes.
+a final reply. Use `get_subagent_history` for a quick check of recent activity.
+Each entry has a `type`, a short `summary`, and a `status` when applicable.
+The text response shows one entry per line. Command summaries include the exit
+code when known and omit stdout and stderr. File changes list up to five
+paths and omit diffs. Entries omit timestamps.
 
-Supply `limit` on every history call. Pass `next_cursor` as `cursor` to
-continue in the same MCP process. The limit bounds the underlying page of
-Codex records, so a page can contain fewer public records and still have a
-continuation cursor. Individual records preserve saved text and output.
+The optional `limit` defaults to 10 and accepts integers from 1 to 100.
+Pass `next_cursor` as `cursor` to read older activity in the same MCP process.
+The limit bounds the underlying page of Codex records, so a page can contain
+fewer public entries and still have a continuation cursor.
 
 If `spawn_subagent` returns `submission_failed` with an ID, the conversation
 was registered. On `submission_uncertain`, wait with that ID before trying

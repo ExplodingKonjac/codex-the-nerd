@@ -10,6 +10,7 @@ const config = loadConfig({
 });
 
 const longReport = "long report\n".repeat(1500);
+const historyCursor = "00000000-0000-4000-8000-000000000001";
 const manager = {
   async send() {
     throw new NerdError(
@@ -25,21 +26,14 @@ const manager = {
       results: ids.map((id) => ({ subagent_id: id, state: "completed", report: longReport })),
     };
   },
-  async history(_id: string, limit: number) {
+  async history(id: string, limit: number, cursor?: string) {
+    if (id !== "one" || limit !== 10 || cursor) return { items: [], next_cursor: null };
     return {
-      items:
-        limit === 1
-          ? [
-              {
-                type: "agent_message",
-                text: longReport,
-                phase: "final_answer",
-                started_at: null,
-                completed_at: null,
-              },
-            ]
-          : [],
-      next_cursor: null,
+      items: [
+        { type: "agent_message", summary: "[final_answer] Done" },
+        { type: "command", status: "failed", summary: "verify (exit 7)" },
+      ],
+      next_cursor: historyCursor,
     };
   },
 } as never;
@@ -55,7 +49,7 @@ afterEach(async () => {
 });
 
 describe("MCP server surface", () => {
-  it("lists seven tools with declared response schemas and a required history limit", async () => {
+  it("lists seven tools with declared response schemas and an optional history limit", async () => {
     const { server } = createNerdServer({ config, logger: silentLogger, manager });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -94,11 +88,39 @@ describe("MCP server surface", () => {
     ]);
     expect(single?.inputSchema.properties).not.toHaveProperty("detail");
     const history = tools.tools.find((tool) => tool.name === "get_subagent_history");
-    expect(history?.inputSchema.required).toEqual(["subagent_id", "limit"]);
-    expect(history?.inputSchema.properties?.limit).toMatchObject({ minimum: 1, maximum: 100 });
+    expect(history?.inputSchema.required).toEqual(["subagent_id"]);
+    expect(history?.inputSchema.properties?.limit).toMatchObject({
+      type: "integer",
+      minimum: 1,
+      maximum: 100,
+      default: 10,
+    });
+    expect(history?.outputSchema?.properties?.items).toMatchObject({
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          type: {
+            enum: [
+              "user_message",
+              "agent_message",
+              "review_result",
+              "command",
+              "file_change",
+              "mcp_tool_call",
+              "web_search",
+              "plan",
+            ],
+          },
+          summary: { type: "string" },
+          status: { type: "string" },
+        },
+        required: ["type", "summary"],
+      },
+    });
   });
 
-  it("returns full reports in structured results and tool text and validates history bounds", async () => {
+  it("returns full wait reports and renders brief history with validated limits", async () => {
     const { server } = createNerdServer({ config, logger: silentLogger, manager });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -116,23 +138,36 @@ describe("MCP server surface", () => {
     for (const response of [one, batch]) {
       expect(response.content).toEqual([{ type: "text", text: `one completed\n\n${longReport}` }]);
     }
-    for (const args of [
-      { subagent_id: "one" },
-      { subagent_id: "one", limit: 0 },
-      { subagent_id: "one", limit: 101 },
-      { subagent_id: "one", limit: 1.5 },
-    ]) {
-      const response = await client.callTool({ name: "get_subagent_history", arguments: args });
+    for (const limit of [0, 101, 1.5]) {
+      const response = await client.callTool({
+        name: "get_subagent_history",
+        arguments: { subagent_id: "one", limit },
+      });
       expect(response.isError).toBe(true);
     }
     const history = await client.callTool({
       name: "get_subagent_history",
-      arguments: { subagent_id: "one", limit: 1 },
+      arguments: { subagent_id: "one" },
     });
-    expect(history.structuredContent).toMatchObject({
-      items: [{ type: "agent_message", text: longReport }],
-      next_cursor: null,
+    expect(history.structuredContent).toEqual({
+      items: [
+        { type: "agent_message", summary: "[final_answer] Done" },
+        { type: "command", status: "failed", summary: "verify (exit 7)" },
+      ],
+      next_cursor: historyCursor,
     });
+    expect(history.content).toEqual([
+      {
+        type: "text",
+        text: `[agent_message] [final_answer] Done\n[command:failed] verify (exit 7)\nNext cursor — ${historyCursor}`,
+      },
+    ]);
+    const empty = await client.callTool({
+      name: "get_subagent_history",
+      arguments: { subagent_id: "one", cursor: historyCursor },
+    });
+    expect(empty.structuredContent).toEqual({ items: [], next_cursor: null });
+    expect(empty.content).toEqual([{ type: "text", text: "No activity recorded." }]);
   });
 
   it("exposes tools only without hardcoded MCP prompts", async () => {

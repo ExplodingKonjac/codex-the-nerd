@@ -1,4 +1,5 @@
 import {
+  HISTORY_DEFAULT,
   HISTORY_MAX,
   type Logger,
   MAX_BATCH,
@@ -37,31 +38,20 @@ const statusShape = {
 };
 const status = z.object(statusShape);
 const waitShape = { ...statusShape, report: z.string().optional() };
-const historyTimes = { started_at: z.string().nullable(), completed_at: z.string().nullable() };
-const historyItem = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("user_message"), ...historyTimes, text: z.string() }),
-  z.object({
-    type: z.literal("agent_message"),
-    ...historyTimes,
-    text: z.string(),
-    phase: z.string().nullable(),
-  }),
-  z.object({ type: z.literal("review_result"), ...historyTimes, text: z.string() }),
-  z.object({
-    type: z.literal("command"),
-    ...historyTimes,
-    command: z.string(),
-    status: z.string(),
-    exit_code: z.number().nullable(),
-    output: z.string().nullable(),
-  }),
-  z.object({
-    type: z.literal("file_change"),
-    ...historyTimes,
-    status: z.string(),
-    changes: z.array(z.object({ path: z.string(), kind: z.string(), diff: z.string() })),
-  }),
-]);
+const historyItem = z.object({
+  type: z.enum([
+    "user_message",
+    "agent_message",
+    "review_result",
+    "command",
+    "file_change",
+    "mcp_tool_call",
+    "web_search",
+    "plan",
+  ]),
+  summary: z.string(),
+  status: z.string().optional(),
+});
 const readonly = { readOnlyHint: true, idempotentHint: true };
 const writes = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 
@@ -82,6 +72,18 @@ function renderReport(entry: z.infer<z.ZodObject<typeof waitShape>>): string {
   return entry.report === undefined
     ? renderStatus(entry)
     : `${renderStatus(entry)}\n\n${entry.report}`;
+}
+
+function renderHistory(data: {
+  items: Array<z.infer<typeof historyItem>>;
+  next_cursor: string | null;
+}): string {
+  const lines = data.items.map((item) => {
+    const tag = item.status ? `${item.type}:${item.status}` : item.type;
+    return `[${tag}] ${item.summary}`;
+  });
+  if (data.next_cursor) lines.push(`Next cursor — ${data.next_cursor}`);
+  return lines.join("\n") || "No activity recorded.";
 }
 
 export function registerTools({
@@ -211,10 +213,10 @@ export function registerTools({
     "get_subagent_history",
     {
       description:
-        "Read one bounded page of a subagent's saved messages, commands, and file changes, newest first. Supply a limit on every call and pass next_cursor to read older records.",
+        "Read a brief activity summary of a subagent's recent messages, commands, file changes, and tool calls, newest first. Useful for checking what a subagent is currently doing without dumping full logs or diffs.",
       inputSchema: {
         subagent_id: id,
-        limit: z.number().int().min(1).max(HISTORY_MAX),
+        limit: z.number().int().min(1).max(HISTORY_MAX).default(HISTORY_DEFAULT),
         cursor: z.string().uuid().optional(),
       },
       outputSchema: {
@@ -224,10 +226,7 @@ export function registerTools({
       annotations: readonly,
     },
     (args) =>
-      respond(
-        () => manager.history(args.subagent_id, args.limit, args.cursor),
-        (data) => JSON.stringify(data, null, 2),
-      ),
+      respond(() => manager.history(args.subagent_id, args.limit, args.cursor), renderHistory),
   );
 
   server.registerTool(

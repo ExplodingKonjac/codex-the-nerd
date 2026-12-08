@@ -12,7 +12,7 @@ to use the new tools and `subagent_id`.
 | Repeated status checks | One `wait_subagents` call with several IDs |
 | `list_sessions` | `list_subagents` lists the plugin registry only |
 | `interrupt_turn` | `interrupt_subagent` |
-| `get_changes`, `get_transcript` | Use `get_subagent_history` with an explicit `limit` in the current plugin to page through saved messages, commands, and file changes. |
+| `get_changes`, `get_transcript` | Use `get_subagent_history` in the current plugin to page through brief activity summaries. The optional `limit` defaults to 10. |
 | `review_changes` | Delegate review with `spawn_subagent(access: "read-only")`. Native review is available in Codex. |
 | `fork_session`, `close_session` | Manage conversations in Codex. Use separate worktrees for parallel writing tasks. |
 | `list_models` | Use `doctor` for catalog checks. Choose `astra`, `sol`, `terra`, or an exact ID when spawning. |

@@ -16,6 +16,7 @@ import {
 } from "./registry";
 
 export const MAX_BATCH = 20;
+export const HISTORY_DEFAULT = 10;
 export const HISTORY_MAX = 100;
 const POLL_MS = 500;
 const LOCK_RETRY_MS = 25;
@@ -183,7 +184,7 @@ export class SubagentManager {
     return { results: await this.observe(ids, options) };
   }
 
-  async history(id: string, limit: number, cursor?: string) {
+  async history(id: string, limit = HISTORY_DEFAULT, cursor?: string) {
     if (!Number.isInteger(limit) || limit < 1 || limit > HISTORY_MAX) {
       throw new NerdError("invalid_input", `Provide a history limit from 1 to ${HISTORY_MAX}.`);
     }
