@@ -10,6 +10,7 @@ Tool results expose durable `subagent_id` values. Tool names may carry a host-sp
 | `wait_subagents` | `subagent_ids`, optional `timeout_seconds` | Latest states and available final reports for 1–20 distinct IDs in input order. |
 | `get_subagent_history` | `subagent_id`, optional `limit` (default 10, max 100) and `cursor` | Brief activity summary with message previews, commands, touched files, and tool calls, newest first. |
 | `interrupt_subagent` | `subagent_id` | Reports whether interruption was requested. Check the resulting state with a wait tool. |
+| `delete_subagent` | `subagent_id`, `confirm` (`true`) | Permanently deletes the subagent's Codex conversation and local registration once it is no longer needed. |
 | `list_subagents` | optional `workspace`, `limit`, `cursor` | Finds registered tasks in the workspace and its subdirectories. Default page size 20. Pass `next_cursor` to continue. |
 
 Single wait defaults to 30 seconds, subject to the configured maximum. Batch

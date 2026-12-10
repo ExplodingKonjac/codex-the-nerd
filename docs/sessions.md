@@ -22,9 +22,11 @@ whether a new task appeared before accepting more input. If a submission stays
 unconfirmed, restart the submitting MCP process and check the ID again.
 
 Waiting and cancelling a wait leave tasks running. Use `interrupt_subagent`
-to request interruption. When the MCP server shuts down, it attempts to
-interrupt active tasks before closing its Codex process. Parallel tasks that
-write should use separate worktrees.
+to request interruption. Use `delete_subagent` (`confirm: true`) once a
+subagent is no longer needed to delete its Codex conversation and local
+record and keep Codex's history clean. When the MCP server shuts down, it
+attempts to interrupt active tasks before closing its Codex process. Parallel
+tasks that write should use separate worktrees.
 
 See [the tool reference](tools.md) for input and response details and
 [the upgrade guide](migration-0.4.md) for registering older conversations.

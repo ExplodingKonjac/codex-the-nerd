@@ -204,6 +204,13 @@ export class SubagentRegistry {
       .run(record.id, record.dispatch);
   }
 
+  delete(home: string, id: string): boolean {
+    const result = this.database()
+      .prepare("DELETE FROM subagents WHERE home = ? AND id = ?")
+      .run(home, id);
+    return result.changes === 1;
+  }
+
   private database(): DatabaseSync {
     this.open();
     return this.db as DatabaseSync;

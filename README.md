@@ -94,7 +94,7 @@ node server/index.js doctor
 
 1. Call **`spawn_subagent`** with the goal, constraints, and acceptance criteria. Save the returned `subagent_id`.
 2. Call **`wait_subagent`** or **`wait_subagents`** for status and final reports. Use **`get_subagent_history`** for a brief activity check, with an optional `limit` (default 10, max 100).
-3. Verify the result in the workspace. Use **`send_input`** for follow-ups or **`interrupt_subagent`** to stop a running task.
+3. Verify the result in the workspace. Use **`send_input`** for follow-ups, **`interrupt_subagent`** to stop a running task, or **`delete_subagent`** (`confirm: true`) to clean up finished subagents you no longer need.
 
 The local database preserves IDs across restarts. Find saved tasks with `list_subagents`. See the [0.4.0 upgrade guide](docs/migration-0.4.md) to migrate conversations from 0.3.x.
 
@@ -108,6 +108,7 @@ The local database preserves IDs across restarts. Find saved tasks with `list_su
 | `wait_subagents` | Check status and final reports for several tasks |
 | `get_subagent_history` | Read brief previews of recent messages, commands, file changes, and tool calls |
 | `interrupt_subagent` | Request interruption of the active task |
+| `delete_subagent` | Permanently delete a subagent's Codex conversation and local record (`confirm: true`) |
 | `list_subagents` | Find tasks registered in a workspace |
 
 The unified `use-codex-the-nerd` skill ships in the plugin; the MCP server exposes tools only so the main agent can craft task prompts freely.

@@ -97,5 +97,5 @@ action on its own.
 ## Destructive operations
 
 - `interrupt_subagent` stops the in-flight task and preserves the conversation.
-- Archive or delete conversations in Codex.
+- `delete_subagent` permanently deletes a subagent's Codex conversation and local record; it requires `confirm: true` and refuses to delete tasks actively owned by another running MCP process.
 - The server never runs a shell command itself; it only asks Codex to.

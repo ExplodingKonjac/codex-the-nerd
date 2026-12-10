@@ -519,4 +519,85 @@ describe("persistent subagents", () => {
     });
     expect(fake.threads.size).toBe(0);
   });
+
+  it("deletes a subagent from Codex and SQLite only when confirm is true", async () => {
+    const { connect, fake, internal } = await fixture();
+    const manager = connect();
+    const spawned = await manager.spawn({ task: "inspect", title: "disposable" });
+    const { thread, turn } = internal("disposable");
+    fake.completeTurn(thread.id, turn.id, {
+      text: "Done",
+      commands: [{ command: "check", exitCode: 0 }],
+    });
+    const historyPage = await manager.history(spawned.subagent_id, 1);
+    expect(historyPage.next_cursor).toBeTruthy();
+
+    await expect(manager.delete(spawned.subagent_id, false)).rejects.toMatchObject({
+      code: "invalid_input",
+    });
+    expect(fake.threads.has(thread.id)).toBe(true);
+
+    expect(await manager.delete(spawned.subagent_id, true)).toEqual({
+      subagent_id: spawned.subagent_id,
+      deleted: true,
+    });
+    expect(fake.threads.has(thread.id)).toBe(false);
+    expect(fake.calls.some((call) => call.method === "thread/delete")).toBe(true);
+    expect((await manager.list()).subagents).toEqual([]);
+    expect(await manager.wait(spawned.subagent_id, wait)).toMatchObject({
+      state: "unavailable",
+      error: { code: "subagent_not_found" },
+    });
+    await expect(
+      manager.history(spawned.subagent_id, 1, historyPage.next_cursor as string),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(manager.delete(spawned.subagent_id, true)).rejects.toMatchObject({
+      code: "subagent_not_found",
+    });
+  });
+
+  it("interrupts an active in-process turn before deleting and refuses foreign live owners", async () => {
+    const { connect, fake, config } = await fixture();
+    const manager = connect();
+    const running = await manager.spawn({ task: "long work", title: "active" });
+    expect(await manager.delete(running.subagent_id, true)).toEqual({
+      subagent_id: running.subagent_id,
+      deleted: true,
+    });
+    expect(fake.calls.some((call) => call.method === "turn/interrupt")).toBe(true);
+    expect(fake.calls.some((call) => call.method === "thread/delete")).toBe(true);
+
+    const foreign = await manager.spawn({ task: "owned elsewhere", title: "foreign" });
+    const db = new DatabaseSync(path.join(config.stateDir, "subagents.sqlite"));
+    try {
+      // Simulate another live process owning the subagent by using parent PID when distinct.
+      const otherPid = process.ppid && process.ppid !== process.pid ? process.ppid : process.pid;
+      if (otherPid !== process.pid) {
+        db.prepare("UPDATE subagents SET owner = ? WHERE id = ?").run(
+          otherPid,
+          foreign.subagent_id,
+        );
+        await expect(manager.delete(foreign.subagent_id, true)).rejects.toMatchObject({
+          code: "turn_conflict",
+        });
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  it("cleans up the local record even when the Codex thread was already removed", async () => {
+    const { connect, fake, internal } = await fixture();
+    const manager = connect();
+    const spawned = await manager.spawn({ task: "inspect", title: "stale" });
+    const { thread, turn } = internal("stale");
+    fake.completeTurn(thread.id, turn.id, { text: "Done" });
+    await fake.deleteThread({ threadId: thread.id });
+
+    expect(await manager.delete(spawned.subagent_id, true)).toEqual({
+      subagent_id: spawned.subagent_id,
+      deleted: true,
+    });
+    expect((await manager.list()).subagents).toEqual([]);
+  });
 });

@@ -168,8 +168,14 @@ export class FakeCodexClient implements CodexClient {
 
   async deleteThread(params: any): Promise<void> {
     this.calls.push({ method: "thread/delete", params });
+    if (!this.threads.has(params.threadId)) {
+      throw new NerdError("codex_rpc_error", `no rollout found for thread id ${params.threadId}`);
+    }
+    const turns = this.turns.get(params.threadId) ?? [];
+    for (const turn of turns) this.turnItems.delete(turn.id);
     this.threads.delete(params.threadId);
     this.turns.delete(params.threadId);
+    this.archivedThreads.delete(params.threadId);
   }
 
   async unsubscribeThread(params: any): Promise<void> {

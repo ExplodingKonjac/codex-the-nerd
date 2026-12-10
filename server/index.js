@@ -7920,7 +7920,7 @@ Workflow:
 1. Call spawn_subagent with a clear, tailored task brief (goal, scope, acceptance criteria or expected output, constraints, and evidence you expect). Use access="read-only" for search, research, review, and verification (safe to parallelize); use access="workspace-write" for edits.
 2. Keep the returned subagent_id. Call wait_subagent or wait_subagents for status and final reports. Call get_subagent_history for a brief activity summary of recent commands, touched files, tool calls, and short message previews, with an optional limit (default 10, max 100).
 3. Gatekeep the result: inspect diffs, cited file:line references, and command evidence; evaluate quality and taste before accepting.
-4. Use send_input to continue or refine a task, interrupt_subagent to stop it, and list_subagents to recover saved IDs. Use separate worktrees for parallel writers.
+4. Use send_input to continue or refine a task, interrupt_subagent to stop it, list_subagents to recover saved IDs, and delete_subagent (with confirm=true) to clean up finished subagents you no longer need so they do not clutter Codex's conversation history. Use separate worktrees for parallel writers.
 
 ${modelRoutingInstructions()}
 
@@ -9052,6 +9052,30 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     }
     return { session_id: session.threadId, closed: true, mode };
   }
+  async deleteThread(threadId) {
+    if (!threadId?.trim()) {
+      throw new NerdError("invalid_input", "session_id is required.");
+    }
+    const session = this.sessions.get(threadId);
+    if (session?.activeTurnId) {
+      await Promise.race([
+        this.client.interruptTurn({ threadId: session.threadId, turnId: session.activeTurnId }),
+        new Promise((resolve) => setTimeout(resolve, 1500))
+      ]).catch(() => void 0);
+    }
+    if (session?.turnTimer) clearTimeout(session.turnTimer);
+    try {
+      await this.client.deleteThread({ threadId });
+    } catch (error2) {
+      if (!isMissingThread(error2)) throw error2;
+    } finally {
+      if (session?.activeTurnId) {
+        this.resolveWaiters(threadId, session.activeTurnId, "cancelled");
+      }
+      this.sessions.delete(threadId);
+      this.waiters.delete(threadId);
+    }
+  }
   async listModels(provider) {
     await this.ensureModels();
     const source = provider ? (await this.client.listModels({ modelProvider: provider })).data : this.models;
@@ -9884,6 +9908,10 @@ var SubagentRegistry = class {
       WHERE id = ? AND dispatch = ?
     `).run(record2.id, record2.dispatch);
   }
+  delete(home, id2) {
+    const result2 = this.database().prepare("DELETE FROM subagents WHERE home = ? AND id = ?").run(home, id2);
+    return result2.changes === 1;
+  }
   database() {
     this.open();
     return this.db;
@@ -10087,6 +10115,29 @@ var SubagentManager = class {
       })),
       next_cursor: page.nextCursor
     };
+  }
+  async delete(id2, confirm) {
+    if (!confirm) {
+      throw new NerdError("invalid_input", "Deleting a subagent requires confirm=true.");
+    }
+    if (this.submissions.has(id2)) {
+      throw new NerdError(
+        "turn_conflict",
+        "A task submission is in progress. Wait before deleting this subagent."
+      );
+    }
+    const home = await this.codexHome();
+    const record2 = await this.requireRecord(id2);
+    this.checkOwner(record2);
+    await this.sessions.deleteThread(record2.thread);
+    this.owned.delete(record2.thread);
+    this.live.delete(id2);
+    this.snapshots.delete(id2);
+    for (const [token, entry] of this.cursors) {
+      if (entry.id === id2) this.cursors.delete(token);
+    }
+    await this.withRegistry(() => this.registry.delete(home, id2));
+    return { subagent_id: id2, deleted: true };
   }
   async migrate() {
     const home = await this.codexHome();
@@ -24881,8 +24932,7 @@ var writes = { readOnlyHint: false, destructiveHint: true, idempotentHint: false
 function result(data, text, isError = false) {
   return {
     content: [{ type: "text", text }],
-    structuredContent: data,
-    ...isError ? { isError: true } : {}
+    ...isError ? { isError: true } : { structuredContent: data }
   };
 }
 function renderStatus(entry) {
@@ -25025,6 +25075,25 @@ function registerTools({
     (args) => respond(
       () => manager.interrupt(args.subagent_id),
       (data) => [renderStatus(data), data.interrupt_requested ? "Interruption requested." : ""].filter(Boolean).join("\n")
+    )
+  );
+  server.registerTool(
+    "delete_subagent",
+    {
+      description: "Permanently delete a subagent's Codex conversation and local registration once it is no longer needed. Requires confirm=true.",
+      inputSchema: {
+        subagent_id: id,
+        confirm: external_exports.boolean().describe("Set to true to permanently delete the Codex conversation and local record.")
+      },
+      outputSchema: {
+        subagent_id: id,
+        deleted: external_exports.boolean()
+      },
+      annotations: writes
+    },
+    (args) => respond(
+      () => manager.delete(args.subagent_id, args.confirm),
+      (data) => `${data.subagent_id} deleted`
     )
   );
   server.registerTool(

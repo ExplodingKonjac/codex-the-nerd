@@ -908,6 +908,32 @@ export class SessionManager {
     return { session_id: session.threadId, closed: true, mode };
   }
 
+  async deleteThread(threadId: string): Promise<void> {
+    if (!threadId?.trim()) {
+      throw new NerdError("invalid_input", "session_id is required.");
+    }
+    const session = this.sessions.get(threadId);
+    if (session?.activeTurnId) {
+      await Promise.race([
+        this.client.interruptTurn({ threadId: session.threadId, turnId: session.activeTurnId }),
+        new Promise((resolve) => setTimeout(resolve, 1_500)),
+      ]).catch(() => undefined);
+    }
+    if (session?.turnTimer) clearTimeout(session.turnTimer);
+
+    try {
+      await this.client.deleteThread({ threadId });
+    } catch (error) {
+      if (!isMissingThread(error)) throw error;
+    } finally {
+      if (session?.activeTurnId) {
+        this.resolveWaiters(threadId, session.activeTurnId, "cancelled");
+      }
+      this.sessions.delete(threadId);
+      this.waiters.delete(threadId);
+    }
+  }
+
   async listModels(provider?: string): Promise<{
     default_model: string;
     models: Array<{
