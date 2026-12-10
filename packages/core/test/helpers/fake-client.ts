@@ -128,6 +128,9 @@ export class FakeCodexClient implements CodexClient {
     this.calls.push({ method: "thread/resume", params });
     const thread = this.threads.get(params.threadId);
     if (!thread) throw new NerdError("codex_rpc_error", "thread not found");
+    if (thread.ephemeral) {
+      throw new NerdError("codex_rpc_error", `no rollout found for thread id ${thread.id}`);
+    }
     return {
       thread,
       model: thread.model,
@@ -179,6 +182,12 @@ export class FakeCodexClient implements CodexClient {
   async setThreadName(params: any): Promise<void> {
     this.calls.push({ method: "thread/name/set", params });
     const thread = this.threads.get(params.threadId);
+    if (thread?.ephemeral) {
+      throw new NerdError(
+        "codex_rpc_error",
+        `ephemeral thread does not support metadata updates: ${thread.id}`,
+      );
+    }
     if (thread) thread.name = params.name;
   }
 
@@ -196,6 +205,7 @@ export class FakeCodexClient implements CodexClient {
           : ["cli", "vscode"].includes(thread.source) ||
             ["atlas", "chatgpt"].includes(thread.source.custom);
         return (
+          !thread.ephemeral &&
           selectedSource &&
           (!cwd || cwd.includes(thread.cwd)) &&
           (!providers.length || providers.includes(thread.modelProvider)) &&
@@ -215,13 +225,19 @@ export class FakeCodexClient implements CodexClient {
     this.calls.push({ method: "thread/read", params });
     const thread = this.threads.get(params.threadId);
     if (!thread) throw new NerdError("codex_rpc_error", "thread not found");
+    if (thread.ephemeral && params.includeTurns) {
+      throw new NerdError("codex_rpc_error", "ephemeral threads do not support includeTurns");
+    }
     return { thread };
   }
 
   async listTurns(params: any): Promise<any> {
     this.calls.push({ method: "thread/turns/list", params });
-    if (!this.threads.has(params.threadId))
-      throw new NerdError("codex_rpc_error", "thread not found");
+    const thread = this.threads.get(params.threadId);
+    if (!thread) throw new NerdError("codex_rpc_error", "thread not found");
+    if (thread.ephemeral) {
+      throw new NerdError("codex_rpc_error", "ephemeral threads do not support thread/turns/list");
+    }
     const offset = Number(params.cursor ?? 0);
     const turns = [...(this.turns.get(params.threadId) ?? [])].reverse();
     const end = offset + (params.limit ?? turns.length);
@@ -234,6 +250,10 @@ export class FakeCodexClient implements CodexClient {
 
   async listItems(params: any): Promise<any> {
     this.calls.push({ method: "thread/items/list", params });
+    const thread = this.threads.get(params.threadId);
+    if (thread?.ephemeral) {
+      throw new NerdError("codex_rpc_error", "ephemeral threads do not support thread/items/list");
+    }
     const turns = this.turns.get(params.threadId) ?? [];
     const selected = params.turnId ? turns.filter((turn: any) => turn.id === params.turnId) : turns;
     const data = selected.flatMap((turn: any) =>

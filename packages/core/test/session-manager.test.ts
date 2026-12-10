@@ -58,6 +58,7 @@ describe("SessionManager", () => {
     expect(session.sandbox).toBe("workspace-write");
     expect(session.approvals).toBe("auto_review");
     expect(session.title).toBe("Fix the bug");
+    expect(session.ephemeral).toBe(true);
     expect(session.managed).toBe(true);
 
     const start = fake.calls.find((call) => call.method === "thread/start");
@@ -67,7 +68,9 @@ describe("SessionManager", () => {
       approvalPolicy: "on-request",
       approvalsReviewer: "auto_review",
       threadSource: "codex-the-nerd",
+      ephemeral: true,
     });
+    expect(fake.calls.some((call) => call.method === "thread/name/set")).toBe(false);
     expect(
       (start?.params as { developerInstructions?: string }).developerInstructions,
     ).toBeUndefined();
@@ -334,7 +337,7 @@ describe("SessionManager", () => {
     const workspace = await makeWorkspace();
     const fake = new FakeCodexClient();
     const manager = makeManager(fake);
-    const session = await manager.startSession({ workspace, title: "original" });
+    const session = await manager.startSession({ workspace, title: "original", ephemeral: false });
     const sent = await manager.sendTask(session.session_id, { task: "work" });
     fake.completeTurn(session.session_id, sent.turn_id, { text: "done" });
     await manager.waitForTurn(session.session_id, { timeoutSeconds: 2 });

@@ -7822,6 +7822,7 @@ function loadConfig(env = process.env) {
     codexArgs: ["app-server", "--listen", "stdio://"],
     ...readString(env, "CODEX_HOME") ? { codexHome: readString(env, "CODEX_HOME") } : {},
     defaultModel: readString(env, "CODEX_NERD_DEFAULT_MODEL") ?? DEFAULT_MODEL_ID,
+    ephemeralThreads: readBool(env, "CODEX_NERD_EPHEMERAL_THREADS", true),
     requireGit: readBool(env, "CODEX_NERD_REQUIRE_GIT", true),
     waitDefaultSeconds,
     waitMaxSeconds,
@@ -8129,6 +8130,12 @@ function dedupePaths(changes) {
 function turnStateFromTurn(turn, existing) {
   const startedAt = turn.startedAt != null ? turn.startedAt * 1e3 : existing?.startedAt ?? null;
   const completedAt = turn.completedAt != null ? turn.completedAt * 1e3 : null;
+  const mergedItems = existing?.items.length ? [...existing.items] : [];
+  for (const item of turn.items) {
+    const index = mergedItems.findIndex((entry) => entry.id === item.id);
+    if (index >= 0) mergedItems[index] = item;
+    else mergedItems.push(item);
+  }
   const state = {
     id: turn.id,
     status: turn.status === "inProgress" ? "inProgress" : turn.status,
@@ -8138,7 +8145,7 @@ function turnStateFromTurn(turn, existing) {
     report: extractReport(turn) ?? existing?.report ?? null,
     ...existing?.finalAnswer ? { finalAnswer: existing.finalAnswer } : {},
     error: turn.error?.message ?? existing?.error ?? null,
-    items: turn.items.length ? turn.items : existing?.items ?? [],
+    items: mergedItems,
     itemsView: turn.itemsView,
     diff: existing?.diff ?? null,
     hydrated: turn.itemsView === "full",
@@ -8460,7 +8467,7 @@ var SessionManager = class {
   async latestTask(threadId, refresh = false) {
     const session = this.sessions.get(threadId);
     let turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : void 0;
-    if ((!turn || refresh) && !(session && !session.lastTurnId && !refresh)) {
+    if (!session?.ephemeral && (!turn || refresh) && !(session && !session.lastTurnId && !refresh)) {
       let history;
       try {
         history = await this.client.listTurns({
@@ -8490,6 +8497,27 @@ var SessionManager = class {
     };
   }
   async historyPage(threadId, workspace2, limit, cursor) {
+    const session = this.sessions.get(threadId);
+    if (session?.ephemeral) {
+      const entries = [];
+      for (const turn of [...session.turns.values()].reverse()) {
+        for (let index = turn.items.length - 1; index >= 0; index -= 1) {
+          const item = turn.items[index];
+          if (!item) continue;
+          const entry = publicHistoryItem(item, workspace2);
+          if (entry) entries.push(entry);
+        }
+      }
+      const offset = cursor ? Number(cursor) : 0;
+      if (!Number.isInteger(offset) || offset < 0) {
+        throw new NerdError("invalid_input", "Invalid history cursor. Start a new history query.");
+      }
+      const end = offset + limit;
+      return {
+        items: entries.slice(offset, end),
+        nextCursor: end < entries.length ? String(end) : null
+      };
+    }
     try {
       const page = await this.client.listItems({
         threadId,
@@ -8531,12 +8559,13 @@ var SessionManager = class {
       warnings.push("Session is read-only; Codex cannot modify files.");
     }
     const approvals = options.approvals ?? "auto_review";
+    const ephemeral = options.ephemeral ?? this.config.ephemeralThreads;
     let response = await this.startThreadAttempt({
       workspace: workspace2.path,
       modelId: model.id,
       sandbox,
       approvals,
-      ephemeral: options.ephemeral ?? false
+      ephemeral
     });
     let effectiveApprovals = approvals;
     if (approvals === "auto_review" && response instanceof NerdError && isAutoReviewUnsupported(response)) {
@@ -8549,12 +8578,12 @@ var SessionManager = class {
         modelId: model.id,
         sandbox,
         approvals: "never",
-        ephemeral: options.ephemeral ?? false
+        ephemeral
       });
     }
     if (response instanceof NerdError) throw response;
     const thread = response.thread;
-    if (options.title) {
+    if (options.title && !thread.ephemeral) {
       try {
         await this.client.setThreadName({ threadId: thread.id, name: options.title });
         thread.name = options.title;
@@ -8907,6 +8936,28 @@ var SessionManager = class {
   async transcript(threadId, options = {}) {
     const session = await this.ensureSession(threadId);
     const limit = clamp(options.limit ?? LIMITS.transcriptItems, 1, LIMITS.transcriptMax);
+    if (session.ephemeral) {
+      const selectedTurns = options.turnId ? [...session.turns.values()].filter((turn) => turn.id === options.turnId) : [...session.turns.values()];
+      const all = [];
+      for (const turn of selectedTurns.reverse()) {
+        for (let index = turn.items.length - 1; index >= 0; index -= 1) {
+          const item = turn.items[index];
+          if (!item) continue;
+          const normalized = normalizeItem(item, {
+            includeReasoning: options.includeReasoning ?? false
+          });
+          if (normalized) all.push({ ...normalized, turn_id: turn.id });
+        }
+      }
+      const offset = options.cursor ? Number(options.cursor) : 0;
+      const start = Number.isInteger(offset) && offset >= 0 ? offset : 0;
+      const end = start + limit;
+      return {
+        session_id: session.threadId,
+        items: all.slice(start, end),
+        next_cursor: end < all.length ? String(end) : null
+      };
+    }
     const response = await this.client.listItems({
       threadId: session.threadId,
       ...options.turnId ? { turnId: options.turnId } : {},
@@ -8952,6 +9003,10 @@ var SessionManager = class {
       const turn = session.turns.get(session.lastTurnId);
       if (turn) {
         await this.ensureHydrated(session, turn);
+        collectTurn(turn);
+      }
+    } else if (session.ephemeral) {
+      for (const turn of session.turns.values()) {
         collectTurn(turn);
       }
     } else {
@@ -9313,6 +9368,10 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     return state;
   }
   async ensureHydrated(session, turn) {
+    if (session.ephemeral) {
+      turn.hydrated = true;
+      return;
+    }
     await this.hydrateTurn(session.threadId, turn);
   }
   async hydrateTurn(threadId, turn) {
@@ -9604,6 +9663,7 @@ ${file.diff}`.trim()).join("\n\n").slice(0, LIMITS.totalDiff);
     }
   }
   async refreshThread(session) {
+    if (session.ephemeral) return;
     const response = await this.client.readThread({
       threadId: session.threadId,
       includeTurns: false
@@ -9667,7 +9727,9 @@ function isPluginRoot(candidate) {
   }
 }
 function isMissingThread(error2) {
-  return error2 instanceof NerdError && (error2.code === "session_not_found" || error2.code === "codex_rpc_error" && /not found|no rollout|not materialized|not persisted|unknown thread/i.test(error2.message));
+  return error2 instanceof NerdError && (error2.code === "session_not_found" || error2.code === "codex_rpc_error" && /not found|no rollout|not materialized|not persisted|unknown thread|ephemeral thread/i.test(
+    error2.message
+  ));
 }
 function clamp(value, min, max) {
   if (!Number.isFinite(value)) return min;
@@ -25115,6 +25177,7 @@ Environment:
   CODEX_NERD_CODEX_BIN          Codex executable (default: codex)
   CODEX_NERD_WORKSPACE          Default workspace
   CODEX_NERD_DEFAULT_MODEL      Default model id (default: gpt-6.2-sol)
+  CODEX_NERD_EPHEMERAL_THREADS  Keep Codex threads in memory without polluting history (default: 1; set 0 to persist)
   CODEX_NERD_ALLOW_DANGER=1     Allow danger-full-access sessions
   CODEX_NERD_LOG                error|warn|info|debug (default: warn)
   CODEX_NERD_WAIT_MAX_SECONDS   Max subagent wait timeout (default: 300)

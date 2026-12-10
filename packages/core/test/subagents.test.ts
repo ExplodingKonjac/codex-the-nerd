@@ -14,7 +14,7 @@ import { FakeCodexClient } from "./helpers/fake-client";
 const dirs: string[] = [];
 const managers: SubagentManager[] = [];
 
-async function fixture() {
+async function fixture(envOverrides: Record<string, string> = {}) {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "nerd-subagents-")));
   dirs.push(root);
   const workspace = path.join(root, "project");
@@ -26,6 +26,8 @@ async function fixture() {
     CODEX_NERD_WORKSPACE: workspace,
     CODEX_HOME: path.join(root, "codex"),
     CODEX_NERD_STATE_DIR: path.join(root, "state"),
+    CODEX_NERD_EPHEMERAL_THREADS: "0",
+    ...envOverrides,
   });
   const fake = new FakeCodexClient();
   function connect(overrides: Partial<NerdConfig> = {}, client = fake) {
@@ -518,5 +520,136 @@ describe("persistent subagents", () => {
       code: "state_store_error",
     });
     expect(fake.threads.size).toBe(0);
+  });
+});
+
+describe("ephemeral subagents (default)", () => {
+  it("runs multi-turn tasks and paginates in-memory history without persisting Codex threads", async () => {
+    const { connect, fake, workspace } = await fixture({ CODEX_NERD_EPHEMERAL_THREADS: "" });
+    const manager = connect();
+    const spawned = await manager.spawn({
+      task: "inspect",
+      title: "ephemeral task",
+      access: "read-only",
+    });
+    expect(spawned.state).toBe("running");
+
+    const startCall = fake.calls.find((call) => call.method === "thread/start");
+    expect(startCall?.params).toMatchObject({ ephemeral: true, threadSource: "codex-the-nerd" });
+    expect(fake.calls.some((call) => call.method === "thread/name/set")).toBe(false);
+
+    // Ephemeral threads do not appear in Codex's persisted thread list.
+    expect((await fake.listThreads({ cwd: workspace, sourceKinds: ["appServer"] })).data).toEqual(
+      [],
+    );
+
+    const thread = [...fake.threads.values()][0];
+    const firstTurn = fake.turns.get(thread.id)?.[0];
+    fake.completeTurn(thread.id, firstTurn.id, {
+      text: "First answer",
+      commands: [{ command: "verify", exitCode: 7, output: "failed" }],
+      files: [{ path: path.join(thread.cwd, "file.txt"), diff: "+ line\n" }],
+    });
+
+    expect(await manager.wait(spawned.subagent_id, wait)).toEqual({
+      subagent_id: spawned.subagent_id,
+      state: "completed",
+      report: "First answer",
+    });
+
+    // Follow-up turn works in-memory within the same MCP process.
+    expect(await manager.send(spawned.subagent_id, "follow up", false)).toEqual({
+      subagent_id: spawned.subagent_id,
+      state: "running",
+    });
+    const secondTurn = fake.turns.get(thread.id)?.[1];
+    fake.completeTurn(thread.id, secondTurn.id, { text: "Second answer" });
+    expect(await manager.wait(spawned.subagent_id, wait)).toEqual({
+      subagent_id: spawned.subagent_id,
+      state: "completed",
+      report: "Second answer",
+    });
+
+    // History paginates newest-first across turns without calling Codex persistence RPCs.
+    const page1 = await manager.history(spawned.subagent_id, 2);
+    expect(page1.items).toEqual([
+      { type: "agent_message", summary: "Second answer" },
+      { type: "file_change", status: "completed", summary: "update file.txt" },
+    ]);
+    expect(page1.next_cursor).toBeTruthy();
+
+    const page2 = await manager.history(spawned.subagent_id, 5, page1.next_cursor as string);
+    expect(page2).toEqual({
+      items: [
+        { type: "command", status: "failed", summary: "verify (exit 7)" },
+        { type: "agent_message", summary: "First answer" },
+      ],
+      next_cursor: null,
+    });
+    expect(historyCalls(fake)).toEqual([]);
+
+    // After restart, saved final report and listing remain readable from subagents.sqlite,
+    // while continuing or reading Codex history reports unavailable cleanly.
+    await manager.shutdown();
+    const restarted = connect();
+    expect(await restarted.wait(spawned.subagent_id, wait)).toEqual({
+      subagent_id: spawned.subagent_id,
+      state: "completed",
+      report: "Second answer",
+    });
+    expect((await restarted.list()).subagents[0]).toMatchObject({
+      subagent_id: spawned.subagent_id,
+      title: "ephemeral task",
+    });
+    await expect(restarted.send(spawned.subagent_id, "after restart", false)).rejects.toMatchObject(
+      { code: "session_not_found" },
+    );
+    await expect(restarted.history(spawned.subagent_id)).rejects.toMatchObject({
+      code: "session_not_found",
+    });
+  });
+
+  it("preserves streamed item/completed entries when turn/completed carries summary items", async () => {
+    const { connect, fake } = await fixture({ CODEX_NERD_EPHEMERAL_THREADS: "" });
+    const manager = connect();
+    const spawned = await manager.spawn({ task: "check", access: "read-only" });
+    const thread = [...fake.threads.values()][0];
+    const turn = fake.turns.get(thread.id)?.[0];
+    fake.emit("item/completed", {
+      threadId: thread.id,
+      turnId: turn.id,
+      item: {
+        id: "cmd-live",
+        type: "commandExecution",
+        command: "git status",
+        cwd: thread.cwd,
+        processId: null,
+        source: "agent",
+        status: "completed",
+        commandActions: [],
+        aggregatedOutput: "",
+        exitCode: 0,
+        durationMs: 10,
+      },
+    });
+    const finalMsg = {
+      id: "msg-live",
+      type: "agentMessage",
+      phase: "final_answer",
+      text: "Clean tree",
+    };
+    fake.emit("item/completed", { threadId: thread.id, turnId: turn.id, item: finalMsg });
+    fake.emit("turn/completed", {
+      threadId: thread.id,
+      turn: { ...turn, status: "completed", itemsView: "summary", items: [finalMsg] },
+    });
+
+    expect(await manager.history(spawned.subagent_id, 10)).toEqual({
+      items: [
+        { type: "agent_message", summary: "[final_answer] Clean tree" },
+        { type: "command", status: "completed", summary: "git status (exit 0)" },
+      ],
+      next_cursor: null,
+    });
   });
 });

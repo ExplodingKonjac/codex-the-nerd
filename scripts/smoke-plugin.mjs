@@ -20,7 +20,7 @@ await fs.writeFile(
 );
 let client;
 
-async function connect() {
+async function connect(extraEnv = {}) {
   client = new Client({ name: "plugin-smoke", version: "0.0.0" });
   await client.connect(
     new StdioClientTransport({
@@ -35,6 +35,7 @@ async function connect() {
         CODEX_NERD_WORKSPACE: directory,
         CODEX_NERD_REQUIRE_GIT: "0",
         CODEX_HOME: path.join(directory, "codex-home"),
+        ...extraEnv,
       },
     }),
   );
@@ -49,6 +50,7 @@ async function call(name, args = {}) {
 }
 
 try {
+  // 1. Default ephemeral mode: zero Codex history persistence, full in-process multi-turn & history.
   await connect();
   const { tools } = await client.listTools();
   assert.equal(tools.length, 7);
@@ -74,19 +76,11 @@ try {
     (await call("wait_subagent", { subagent_id: second.subagent_id, timeout_seconds: 3 })).state,
     "interrupted",
   );
-  await client.close();
-  await connect();
-  assert.equal(
-    (await call("wait_subagent", { subagent_id: id, timeout_seconds: 0 })).error.code,
-    "timeout",
-  );
-  const recovered = await call("wait_subagent", { subagent_id: id });
-  assert.equal(recovered.report, `Report for ${task}`);
   const page = await call("get_subagent_history", { subagent_id: id, limit: 1 });
   assert.deepEqual(page.items, [
     {
       type: "agent_message",
-      summary: `[final_answer] ${recovered.report.slice(0, 239)}…`,
+      summary: `[final_answer] ${batch.results[2].report.slice(0, 239)}…`,
     },
   ]);
   assert.ok(page.next_cursor);
@@ -103,12 +97,53 @@ try {
     items: [...page.items, ...older.items],
     next_cursor: null,
   });
-  assert.ok((await call("list_subagents")).subagents.some((entry) => entry.subagent_id === id));
   await call("send_input", { subagent_id: id, message: "follow up" });
   const followUp = await call("wait_subagent", { subagent_id: id, timeout_seconds: 3 });
   assert.equal(followUp.report, "Report for follow up");
+  assert.equal(
+    await fs
+      .access(path.join(directory, "history.json"))
+      .then(() => true)
+      .catch(() => false),
+    false,
+    "ephemeral default must not persist Codex threads",
+  );
+  await client.close();
+
+  // After restart in ephemeral mode, saved final reports and listings remain readable.
+  await connect();
+  assert.equal(
+    (await call("wait_subagent", { subagent_id: id, timeout_seconds: 0 })).error.code,
+    "timeout",
+  );
+  const recovered = await call("wait_subagent", { subagent_id: id });
+  assert.equal(recovered.report, "Report for follow up");
+  assert.ok((await call("list_subagents")).subagents.some((entry) => entry.subagent_id === id));
+  await client.close();
+
+  // 2. Opt-in persistent mode (CODEX_NERD_EPHEMERAL_THREADS=0): survives restart for send_input & history.
+  await connect({ CODEX_NERD_EPHEMERAL_THREADS: "0" });
+  const persisted = await call("spawn_subagent", { task: "persisted task" });
+  assert.equal(
+    (await call("wait_subagent", { subagent_id: persisted.subagent_id, timeout_seconds: 3 }))
+      .report,
+    "Report for persisted task",
+  );
+  await client.close();
+  await connect({ CODEX_NERD_EPHEMERAL_THREADS: "0" });
+  assert.equal(
+    (await call("get_subagent_history", { subagent_id: persisted.subagent_id, limit: 1 })).items[0]
+      .type,
+    "agent_message",
+  );
+  await call("send_input", { subagent_id: persisted.subagent_id, message: "after restart" });
+  assert.equal(
+    (await call("wait_subagent", { subagent_id: persisted.subagent_id, timeout_seconds: 3 }))
+      .report,
+    "Report for after restart",
+  );
   console.log(
-    "Plugin smoke passed (batch wait, interruption, restart, continuation, and history).",
+    "Plugin smoke passed (ephemeral default, batch wait, interruption, restart report recovery, and opt-in persistence).",
   );
 } finally {
   await client?.close();

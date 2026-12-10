@@ -5,15 +5,16 @@ import path from "node:path";
 import readline from "node:readline";
 
 const file = path.join(process.env.CODEX_NERD_SMOKE_DIR, "history.json");
-const threads = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
-const save = () => fs.writeFileSync(file, JSON.stringify(threads));
+const persisted = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+const ephemeral = {};
+const save = () => fs.writeFileSync(file, JSON.stringify(persisted));
 const send = (message) =>
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
 
 for await (const line of readline.createInterface({ input: process.stdin })) {
   const { id, method, params } = JSON.parse(line);
   if (id === undefined) continue;
-  const record = threads[params?.threadId];
+  const record = persisted[params?.threadId] ?? ephemeral[params?.threadId];
   let result;
   switch (method) {
     case "initialize":
@@ -26,6 +27,7 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
     case "thread/start": {
       const threadId = randomUUID();
       const timestamp = Math.floor(Date.now() / 1000);
+      const isEphemeral = Boolean(params.ephemeral);
       const thread = {
         id: threadId,
         cwd: params.cwd,
@@ -36,35 +38,44 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
         name: null,
         turns: [],
         preview: "",
-        ephemeral: false,
+        ephemeral: isEphemeral,
       };
-      threads[threadId] = {
+      const entry = {
         thread,
         history: [],
         model: params.model,
         sandbox: { type: params.sandbox === "read-only" ? "readOnly" : "workspaceWrite" },
         approvalPolicy: "on-request",
       };
-      save();
+      if (isEphemeral) {
+        ephemeral[threadId] = entry;
+      } else {
+        persisted[threadId] = entry;
+        save();
+      }
       result = { thread, model: params.model };
       break;
     }
     case "thread/name/set":
-      record.thread.name = params.name;
-      save();
-      result = {};
+      if (record && !record.thread.ephemeral) {
+        record.thread.name = params.name;
+        save();
+        result = {};
+      }
       break;
     case "thread/resume":
-      result = record;
+      if (record && !record.thread.ephemeral) result = record;
       break;
     case "thread/turns/list":
-      result = record && {
-        data: record.history.slice().reverse().slice(0, params.limit),
-        nextCursor: null,
-      };
+      if (record && !record.thread.ephemeral) {
+        result = {
+          data: record.history.slice().reverse().slice(0, params.limit),
+          nextCursor: null,
+        };
+      }
       break;
     case "thread/items/list": {
-      if (!record) break;
+      if (!record || record.thread.ephemeral) break;
       const selected = params.turnId
         ? record.history.filter((turn) => turn.id === params.turnId)
         : record.history;
@@ -85,7 +96,7 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
       const turn = { id: randomUUID(), status: "inProgress", itemsView: "summary", items: [] };
       record.history.push(turn);
       record.thread.status = { type: "active" };
-      save();
+      if (!record.thread.ephemeral) save();
       result = { turn };
       if (!input.includes("keep running")) {
         setTimeout(() => {
@@ -106,11 +117,13 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
             },
           ];
           record.thread.status = { type: "idle" };
-          save();
-          send({
-            method: "item/completed",
-            params: { threadId: params.threadId, turnId: turn.id, item: turn.items[1] },
-          });
+          if (!record.thread.ephemeral) save();
+          for (const item of turn.items) {
+            send({
+              method: "item/completed",
+              params: { threadId: params.threadId, turnId: turn.id, item },
+            });
+          }
           send({
             method: "turn/completed",
             params: { threadId: params.threadId, turn: { ...turn, items: [] } },
@@ -123,7 +136,7 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
       const turn = record.history.find((entry) => entry.id === params.turnId);
       turn.status = "interrupted";
       record.thread.status = { type: "idle" };
-      save();
+      if (!record.thread.ephemeral) save();
       send({ method: "turn/completed", params: { threadId: params.threadId, turn } });
       result = {};
       break;

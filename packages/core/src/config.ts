@@ -11,6 +11,7 @@ export interface NerdConfig {
   /** Passed through to the child; `CODEX_HOME` is inherited by default. */
   codexHome?: string;
   defaultModel: string;
+  ephemeralThreads: boolean;
   requireGit: boolean;
   waitDefaultSeconds: number;
   waitMaxSeconds: number;
@@ -93,6 +94,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NerdConfig {
     codexArgs: ["app-server", "--listen", "stdio://"],
     ...(readString(env, "CODEX_HOME") ? { codexHome: readString(env, "CODEX_HOME") } : {}),
     defaultModel: readString(env, "CODEX_NERD_DEFAULT_MODEL") ?? DEFAULT_MODEL_ID,
+    ephemeralThreads: readBool(env, "CODEX_NERD_EPHEMERAL_THREADS", true),
     requireGit: readBool(env, "CODEX_NERD_REQUIRE_GIT", true),
     waitDefaultSeconds,
     waitMaxSeconds,

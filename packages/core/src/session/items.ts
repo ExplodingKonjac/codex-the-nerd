@@ -295,6 +295,12 @@ export function dedupePaths(changes: FileChangeEvidence[]): string[] {
 export function turnStateFromTurn(turn: Turn, existing?: TurnState): TurnState {
   const startedAt = turn.startedAt != null ? turn.startedAt * 1000 : (existing?.startedAt ?? null);
   const completedAt = turn.completedAt != null ? turn.completedAt * 1000 : null;
+  const mergedItems = existing?.items.length ? [...existing.items] : [];
+  for (const item of turn.items) {
+    const index = mergedItems.findIndex((entry) => entry.id === item.id);
+    if (index >= 0) mergedItems[index] = item;
+    else mergedItems.push(item);
+  }
   const state: TurnState = {
     id: turn.id,
     status: turn.status === "inProgress" ? "inProgress" : turn.status,
@@ -304,7 +310,7 @@ export function turnStateFromTurn(turn: Turn, existing?: TurnState): TurnState {
     report: extractReport(turn) ?? existing?.report ?? null,
     ...(existing?.finalAnswer ? { finalAnswer: existing.finalAnswer } : {}),
     error: turn.error?.message ?? existing?.error ?? null,
-    items: turn.items.length ? turn.items : (existing?.items ?? []),
+    items: mergedItems,
     itemsView: turn.itemsView,
     diff: existing?.diff ?? null,
     hydrated: turn.itemsView === "full",

@@ -208,7 +208,11 @@ export class SessionManager {
   async latestTask(threadId: string, refresh = false) {
     const session = this.sessions.get(threadId);
     let turn = session?.lastTurnId ? session.turns.get(session.lastTurnId) : undefined;
-    if ((!turn || refresh) && !(session && !session.lastTurnId && !refresh)) {
+    if (
+      !session?.ephemeral &&
+      (!turn || refresh) &&
+      !(session && !session.lastTurnId && !refresh)
+    ) {
       let history: Awaited<ReturnType<CodexClient["listTurns"]>>;
       try {
         history = await this.client.listTurns({
@@ -243,6 +247,27 @@ export class SessionManager {
   }
 
   async historyPage(threadId: string, workspace: string, limit: number, cursor?: string) {
+    const session = this.sessions.get(threadId);
+    if (session?.ephemeral) {
+      const entries = [];
+      for (const turn of [...session.turns.values()].reverse()) {
+        for (let index = turn.items.length - 1; index >= 0; index -= 1) {
+          const item = turn.items[index];
+          if (!item) continue;
+          const entry = publicHistoryItem(item, workspace);
+          if (entry) entries.push(entry);
+        }
+      }
+      const offset = cursor ? Number(cursor) : 0;
+      if (!Number.isInteger(offset) || offset < 0) {
+        throw new NerdError("invalid_input", "Invalid history cursor. Start a new history query.");
+      }
+      const end = offset + limit;
+      return {
+        items: entries.slice(offset, end),
+        nextCursor: end < entries.length ? String(end) : null,
+      };
+    }
     try {
       const page = await this.client.listItems({
         threadId,
@@ -291,13 +316,14 @@ export class SessionManager {
     }
 
     const approvals: ApprovalMode = options.approvals ?? "auto_review";
+    const ephemeral = options.ephemeral ?? this.config.ephemeralThreads;
 
     let response = await this.startThreadAttempt({
       workspace: workspace.path,
       modelId: model.id,
       sandbox,
       approvals,
-      ephemeral: options.ephemeral ?? false,
+      ephemeral,
     });
     let effectiveApprovals = approvals;
     if (
@@ -314,13 +340,13 @@ export class SessionManager {
         modelId: model.id,
         sandbox,
         approvals: "never",
-        ephemeral: options.ephemeral ?? false,
+        ephemeral,
       });
     }
     if (response instanceof NerdError) throw response;
 
     const thread = response.thread;
-    if (options.title) {
+    if (options.title && !thread.ephemeral) {
       try {
         await this.client.setThreadName({ threadId: thread.id, name: options.title });
         thread.name = options.title;
@@ -737,6 +763,30 @@ export class SessionManager {
   ): Promise<TranscriptPage> {
     const session = await this.ensureSession(threadId);
     const limit = clamp(options.limit ?? LIMITS.transcriptItems, 1, LIMITS.transcriptMax);
+    if (session.ephemeral) {
+      const selectedTurns = options.turnId
+        ? [...session.turns.values()].filter((turn) => turn.id === options.turnId)
+        : [...session.turns.values()];
+      const all = [];
+      for (const turn of selectedTurns.reverse()) {
+        for (let index = turn.items.length - 1; index >= 0; index -= 1) {
+          const item = turn.items[index];
+          if (!item) continue;
+          const normalized = normalizeItem(item, {
+            includeReasoning: options.includeReasoning ?? false,
+          });
+          if (normalized) all.push({ ...normalized, turn_id: turn.id });
+        }
+      }
+      const offset = options.cursor ? Number(options.cursor) : 0;
+      const start = Number.isInteger(offset) && offset >= 0 ? offset : 0;
+      const end = start + limit;
+      return {
+        session_id: session.threadId,
+        items: all.slice(start, end),
+        next_cursor: end < all.length ? String(end) : null,
+      };
+    }
     const response = await this.client.listItems({
       threadId: session.threadId,
       ...(options.turnId ? { turnId: options.turnId } : {}),
@@ -790,6 +840,10 @@ export class SessionManager {
       const turn = session.turns.get(session.lastTurnId);
       if (turn) {
         await this.ensureHydrated(session, turn);
+        collectTurn(turn);
+      }
+    } else if (session.ephemeral) {
+      for (const turn of session.turns.values()) {
         collectTurn(turn);
       }
     } else {
@@ -1226,6 +1280,10 @@ export class SessionManager {
   }
 
   private async ensureHydrated(session: ManagedSession, turn: TurnState): Promise<void> {
+    if (session.ephemeral) {
+      turn.hydrated = true;
+      return;
+    }
     await this.hydrateTurn(session.threadId, turn);
   }
 
@@ -1537,6 +1595,7 @@ export class SessionManager {
   }
 
   private async refreshThread(session: ManagedSession): Promise<void> {
+    if (session.ephemeral) return;
     const response = await this.client.readThread({
       threadId: session.threadId,
       includeTurns: false,
@@ -1617,7 +1676,9 @@ function isMissingThread(error: unknown): boolean {
     error instanceof NerdError &&
     (error.code === "session_not_found" ||
       (error.code === "codex_rpc_error" &&
-        /not found|no rollout|not materialized|not persisted|unknown thread/i.test(error.message)))
+        /not found|no rollout|not materialized|not persisted|unknown thread|ephemeral thread/i.test(
+          error.message,
+        )))
   );
 }
 
