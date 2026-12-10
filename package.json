@@ -1,6 +1,6 @@
 {
   "name": "codex-the-nerd-monorepo",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Codex as a disciplined subagent MCP service, distributed as a self-contained plugin for Claude Code, Antigravity, and OpenCode.",
   "license": "Apache-2.0",

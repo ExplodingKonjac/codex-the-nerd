@@ -1,6 +1,6 @@
 {
   "name": "codex-the-nerd",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Offload heavy lifting — search, research, coding, debugging, review, tests, and verification — to Codex subagents while keeping direction, quality, and taste in the main agent.",
   "author": {
     "name": "codex-the-nerd contributors"
@@ -8,11 +8,5 @@
   "homepage": "https://github.com/ExplodingKonjac/codex-the-nerd",
   "repository": "https://github.com/ExplodingKonjac/codex-the-nerd",
   "license": "Apache-2.0",
-  "keywords": [
-    "codex",
-    "subagent",
-    "mcp",
-    "delegation",
-    "research"
-  ]
+  "keywords": ["codex", "subagent", "mcp", "delegation", "research"]
 }
