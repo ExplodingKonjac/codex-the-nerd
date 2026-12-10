@@ -226,6 +226,30 @@ export class SubagentManager {
     };
   }
 
+  async delete(id: string, confirm: boolean): Promise<{ subagent_id: string; deleted: boolean }> {
+    if (!confirm) {
+      throw new NerdError("invalid_input", "Deleting a subagent requires confirm=true.");
+    }
+    if (this.submissions.has(id)) {
+      throw new NerdError(
+        "turn_conflict",
+        "A task submission is in progress. Wait before deleting this subagent.",
+      );
+    }
+    const home = await this.codexHome();
+    const record = await this.requireRecord(id);
+    this.checkOwner(record);
+    await this.sessions.deleteThread(record.thread);
+    this.owned.delete(record.thread);
+    this.live.delete(id);
+    this.snapshots.delete(id);
+    for (const [token, entry] of this.cursors) {
+      if (entry.id === id) this.cursors.delete(token);
+    }
+    await this.withRegistry(() => this.registry.delete(home, id));
+    return { subagent_id: id, deleted: true };
+  }
+
   async migrate() {
     const home = await this.codexHome();
     await this.checkState();

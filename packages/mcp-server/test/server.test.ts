@@ -38,6 +38,12 @@ const manager = {
       next_cursor: id === "one" && limit === 10 && cursor === undefined ? historyCursor : null,
     };
   },
+  async delete(id: string, confirm: boolean) {
+    if (!confirm) {
+      throw new NerdError("invalid_input", "Deleting a subagent requires confirm=true.");
+    }
+    return { subagent_id: id, deleted: true };
+  },
 } as never;
 
 let client: Client | null = null;
@@ -51,7 +57,7 @@ afterEach(async () => {
 });
 
 describe("MCP server surface", () => {
-  it("lists seven tools with declared response schemas and an optional history limit", async () => {
+  it("lists eight tools with declared response schemas and an optional history limit", async () => {
     const { server } = createNerdServer({ config, logger: silentLogger, manager });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -69,6 +75,7 @@ describe("MCP server surface", () => {
         "wait_subagents",
         "get_subagent_history",
         "interrupt_subagent",
+        "delete_subagent",
         "list_subagents",
       ].sort(),
     );
@@ -120,6 +127,14 @@ describe("MCP server surface", () => {
         },
         required: ["type", "summary"],
       },
+    });
+    const del = tools.tools.find((tool) => tool.name === "delete_subagent");
+    expect(del?.annotations?.destructiveHint).toBe(true);
+    expect(del?.inputSchema.required).toEqual(["subagent_id", "confirm"]);
+    expect(del?.inputSchema.properties?.confirm).toMatchObject({ type: "boolean" });
+    expect(del?.outputSchema?.properties).toMatchObject({
+      subagent_id: { type: "string" },
+      deleted: { type: "boolean" },
     });
   });
 
@@ -192,6 +207,7 @@ describe("MCP server surface", () => {
 
     client = new Client({ name: "test", version: "0.0.0" });
     await client.connect(clientTransport);
+    await client.listTools();
     const result = await client.callTool({
       name: "send_input",
       arguments: { subagent_id: "fake", message: "continue" },
@@ -201,5 +217,17 @@ describe("MCP server surface", () => {
     if (result.content[0]?.type === "text") {
       expect(result.content[0].text).toContain("subagent_not_found");
     }
+    const unconfirmed = await client.callTool({
+      name: "delete_subagent",
+      arguments: { subagent_id: "one", confirm: false },
+    });
+    expect(unconfirmed.isError).toBe(true);
+    const deleted = await client.callTool({
+      name: "delete_subagent",
+      arguments: { subagent_id: "one", confirm: true },
+    });
+    expect(deleted.isError).toBeFalsy();
+    expect(deleted.structuredContent).toEqual({ subagent_id: "one", deleted: true });
+    expect(deleted.content).toEqual([{ type: "text", text: "one deleted" }]);
   });
 });

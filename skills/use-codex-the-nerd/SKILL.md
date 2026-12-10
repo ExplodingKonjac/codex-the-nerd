@@ -70,11 +70,12 @@ Host UIs often collapse tool calls, leaving the user unsure whether work was act
 - **Emit a brief one-line status note**: Whenever calling `spawn_subagent`, `send_input`, or `interrupt_subagent`, include a concise visible message to the user in the same turn stating the model tier (`sol` / `astra` / `terra`), access mode (or that an existing session is being reused), and a short summary of the delegated task.
 - **Keep it unobtrusive**: Do not spam status notes on routine `wait_subagent`, `wait_subagents`, or `get_subagent_history` polls; briefly note what Codex handled and what you verified in the final response.
 
-### Step 5: Track, Inspect & Redirect (`wait_subagent`, `wait_subagents`, `get_subagent_history`, `interrupt_subagent`)
+### Step 5: Track, Inspect, Redirect & Clean Up (`wait_subagent`, `wait_subagents`, `get_subagent_history`, `interrupt_subagent`, `delete_subagent`)
 
 - Save every returned `subagent_id`; recover lost IDs with `list_subagents`.
 - Call `get_subagent_history` for a brief activity check with command summaries, touched files, and message previews. The optional `limit` defaults to 10 and caps at 100.
 - To redirect a running task, steer (`send_input` with `steer: true`) or call `interrupt_subagent`, wait until `interrupted`, then send a clean assignment.
+- **Clean up when done**: Keep a subagent alive while follow-ups or rework are still likely. Once its work is fully accepted and you no longer need that subagent's context, call `delete_subagent` (`confirm: true`) to delete its Codex thread and local record so delegated tasks do not clutter Codex's conversation history.
 
 ## 4. Gatekeeping, Rework & Translation (Mandatory)
 

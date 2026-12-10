@@ -58,8 +58,7 @@ const writes = { readOnlyHint: false, destructiveHint: true, idempotentHint: fal
 function result(data: Record<string, unknown>, text: string, isError = false) {
   return {
     content: [{ type: "text" as const, text }],
-    structuredContent: data,
-    ...(isError ? { isError: true } : {}),
+    ...(isError ? { isError: true } : { structuredContent: data }),
   };
 }
 
@@ -245,6 +244,30 @@ export function registerTools({
           [renderStatus(data), data.interrupt_requested ? "Interruption requested." : ""]
             .filter(Boolean)
             .join("\n"),
+      ),
+  );
+
+  server.registerTool(
+    "delete_subagent",
+    {
+      description:
+        "Permanently delete a subagent's Codex conversation and local registration once it is no longer needed. Requires confirm=true.",
+      inputSchema: {
+        subagent_id: id,
+        confirm: z
+          .boolean()
+          .describe("Set to true to permanently delete the Codex conversation and local record."),
+      },
+      outputSchema: {
+        subagent_id: id,
+        deleted: z.boolean(),
+      },
+      annotations: writes,
+    },
+    (args) =>
+      respond(
+        () => manager.delete(args.subagent_id, args.confirm),
+        (data) => `${data.subagent_id} deleted`,
       ),
   );
 

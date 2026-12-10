@@ -51,7 +51,7 @@ async function call(name, args = {}) {
 try {
   await connect();
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 7);
+  assert.equal(tools.length, 8);
   assert.ok(tools.every((tool) => tool.outputSchema));
   const task = "smoke".repeat(3000);
   const first = await call("spawn_subagent", { task });
@@ -107,8 +107,19 @@ try {
   await call("send_input", { subagent_id: id, message: "follow up" });
   const followUp = await call("wait_subagent", { subagent_id: id, timeout_seconds: 3 });
   assert.equal(followUp.report, "Report for follow up");
+  const unconfirmed = await client.callTool(
+    { name: "delete_subagent", arguments: { subagent_id: id, confirm: false } },
+    undefined,
+    { timeout: 8000 },
+  );
+  assert.equal(unconfirmed.isError, true);
+  assert.deepEqual(await call("delete_subagent", { subagent_id: id, confirm: true }), {
+    subagent_id: id,
+    deleted: true,
+  });
+  assert.ok(!(await call("list_subagents")).subagents.some((entry) => entry.subagent_id === id));
   console.log(
-    "Plugin smoke passed (batch wait, interruption, restart, continuation, and history).",
+    "Plugin smoke passed (batch wait, interruption, restart, continuation, history, and deletion).",
   );
 } finally {
   await client?.close();

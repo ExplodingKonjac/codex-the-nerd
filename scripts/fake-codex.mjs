@@ -57,6 +57,13 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
     case "thread/resume":
       result = record;
       break;
+    case "thread/delete":
+      if (record) {
+        delete threads[params.threadId];
+        save();
+        result = {};
+      }
+      break;
     case "thread/turns/list":
       result = record && {
         data: record.history.slice().reverse().slice(0, params.limit),
