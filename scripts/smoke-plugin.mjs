@@ -35,6 +35,7 @@ async function connect() {
         CODEX_NERD_WORKSPACE: directory,
         CODEX_NERD_REQUIRE_GIT: "0",
         CODEX_HOME: path.join(directory, "codex-home"),
+        CODEX_NERD_MODEL_CONFIG: path.join(directory, "models.json"),
       },
     }),
   );
@@ -51,8 +52,34 @@ async function call(name, args = {}) {
 try {
   await connect();
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 8);
+  assert.equal(tools.length, 9);
   assert.ok(tools.every((tool) => tool.outputSchema));
+
+  // Verify fresh-install startup warm-up writes models.json automatically.
+  const modelConfigPath = path.join(directory, "models.json");
+  let warmed = false;
+  for (let i = 0; i < 40; i++) {
+    try {
+      const raw = JSON.parse(await fs.readFile(modelConfigPath, "utf8"));
+      if (raw?.catalog?.models?.length === 3) {
+        warmed = true;
+        break;
+      }
+    } catch {
+      // Wait for background startup probe to finish writing models.json.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.ok(warmed, "Expected startup warm-up to create models.json before calling list_models");
+
+  const catalog = await call("list_models");
+  assert.equal(catalog.refreshed, false);
+  assert.equal(catalog.models.length, 3);
+  assert.deepEqual(catalog.tier_mapping, {
+    hard: "gpt-6.2-astra",
+    general: "gpt-6.2-sol",
+    cheap: "gpt-6.1-terra",
+  });
   const task = "smoke".repeat(3000);
   const first = await call("spawn_subagent", { task });
   const second = await call("spawn_subagent", { task: "keep running" });

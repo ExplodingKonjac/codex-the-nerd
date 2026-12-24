@@ -159,6 +159,8 @@ export interface StartSessionOptions {
   workspace?: string;
   title?: string;
   model?: string;
+  /** Skip legacy alias expansion when the caller already resolved an exact model ID. */
+  exactModel?: boolean;
   reasoningEffort?: string;
   sandbox?: "read-only" | "workspace-write" | "danger-full-access";
   approvals?: ApprovalMode;

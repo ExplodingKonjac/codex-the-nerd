@@ -4,6 +4,7 @@ import {
   type Logger,
   MAX_BATCH,
   type NerdConfig,
+  type PublicModelCatalog,
   publicError,
   type SubagentManager,
 } from "@codex-the-nerd/core";
@@ -85,6 +86,36 @@ function renderHistory(data: {
   return lines.join("\n") || "No activity recorded.";
 }
 
+function renderModelCatalog(data: PublicModelCatalog): string {
+  const lines = [
+    `Config: ${data.config_path}`,
+    `Mode: ${data.mode} (default: ${data.default_model ?? "none"})`,
+    `Tiers: hard=${data.tier_mapping.hard ?? "none"}, general=${data.tier_mapping.general ?? "none"}, cheap=${data.tier_mapping.cheap ?? "none"}`,
+    `Fetched: ${data.fetched_at ?? "never"}${data.refreshed ? " (refreshed)" : ""}`,
+  ];
+  if (data.warning) lines.push(`Warning: ${data.warning}`);
+  if (data.models.length === 0) {
+    lines.push("No accessible models reported.");
+    return lines.join("\n");
+  }
+  lines.push("");
+  for (const model of data.models) {
+    const flags = [
+      model.is_default ? "default" : null,
+      model.disabled ? "disabled" : null,
+      `source:${model.source}`,
+      `confidence:${model.confidence}`,
+    ].filter(Boolean);
+    lines.push(
+      `- ${model.id} (${model.display_name}) [${model.tier}/${model.cost}] ${flags.join(" ")}`,
+    );
+    if (model.capabilities.length > 0) {
+      lines.push(`  capabilities: ${model.capabilities.join(", ")}`);
+    }
+  }
+  return lines.join("\n");
+}
+
 export function registerTools({
   server,
   manager,
@@ -124,7 +155,9 @@ export function registerTools({
           .trim()
           .min(1)
           .optional()
-          .describe("Exact model ID or alias astra, sol, or terra."),
+          .describe(
+            "Exact model ID, tier alias (hard, general, cheap, astra, sol, terra), or 'auto'. Omit or pass 'auto' to auto-select from the analyzed Codex model catalog while honoring user overrides.",
+          ),
         access: z.enum(["read-only", "workspace-write"]).default("workspace-write"),
       },
       outputSchema: {
@@ -305,6 +338,61 @@ export function registerTools({
             ),
             ...(data.next_cursor ? [`Next cursor — ${data.next_cursor}`] : []),
           ].join("\n") || "No subagents in this workspace.",
+      ),
+  );
+
+  server.registerTool(
+    "list_models",
+    {
+      description:
+        "List accessible Codex models with their analyzed capability profiles, active tier mapping, routing mode, and persistent config path. Set refresh=true to re-read from Codex and re-analyze.",
+      inputSchema: {
+        refresh: z
+          .boolean()
+          .default(false)
+          .describe("Force re-fetching the Codex model catalog and re-analyzing capabilities."),
+      },
+      outputSchema: {
+        config_path: z.string(),
+        mode: z.enum(["auto", "fixed"]),
+        default_model: z.string().nullable(),
+        tier_mapping: z.object({
+          hard: z.string().nullable(),
+          general: z.string().nullable(),
+          cheap: z.string().nullable(),
+        }),
+        fetched_at: z.string().nullable(),
+        refreshed: z.boolean(),
+        warning: z.string().optional(),
+        models: z.array(
+          z.object({
+            id: z.string(),
+            display_name: z.string(),
+            description: z.string(),
+            is_default: z.boolean(),
+            disabled: z.boolean(),
+            tier: z.enum(["hard", "general", "cheap"]),
+            cost: z.enum(["highest", "economical", "cheapest"]),
+            capabilities: z.array(z.string()),
+            best_for: z.array(z.string()),
+            avoid_for: z.array(z.string()),
+            reasoning_efforts: z.array(z.string()),
+            input_modalities: z.array(z.string()),
+            confidence: z.enum(["high", "medium", "low"]),
+            source: z.enum(["curated", "heuristic", "llm"]),
+          }),
+        ),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    },
+    (args) =>
+      respond(
+        async () =>
+          (await manager.listModels({ refresh: args.refresh })) as unknown as Record<
+            string,
+            unknown
+          >,
+        (data) => renderModelCatalog(data as unknown as PublicModelCatalog),
       ),
   );
 }

@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { NerdConfig } from "../config";
 import { asNerdError, NerdError } from "../errors";
 import { type Logger, silentLogger } from "../logger";
+import { ModelCatalogManager, type PublicModelCatalog } from "../model-catalog";
 import { type SessionManager, THREAD_SOURCE } from "../session/manager";
 import {
   registryBusy,
@@ -44,6 +45,7 @@ type WaitOptions = { timeout: number; signal?: AbortSignal };
 
 export class SubagentManager {
   private readonly registry: SubagentRegistry;
+  private readonly modelCatalog: ModelCatalogManager;
   private readonly submissions = new Set<string>();
   private readonly owned = new Map<string, SubagentRecord>();
   private readonly snapshots = new Map<string, SubagentReport>();
@@ -60,6 +62,15 @@ export class SubagentManager {
     private readonly logger: Logger = silentLogger,
   ) {
     this.registry = new SubagentRegistry(config.stateDir);
+    this.modelCatalog = new ModelCatalogManager({
+      config,
+      logger,
+      fetchModels: () => this.sessions.fetchAllModels(),
+      analyzeModels: (unknowns, analyzerModelId) =>
+        this.sessions.analyzeModelsWithCodex(unknowns, analyzerModelId),
+      getCodexHome: () => this.codexHome(),
+      isClosed: () => this.closed,
+    });
     this.home = path.resolve(
       config.codexHome ?? process.env.CODEX_HOME?.trim() ?? path.join(os.homedir(), ".codex"),
     );
@@ -82,10 +93,10 @@ export class SubagentManager {
 
   async shutdown(): Promise<void> {
     if (this.closed) return;
+    this.closed = true;
     try {
       await this.sessions.shutdown();
     } finally {
-      this.closed = true;
       this.unsubscribe();
       try {
         await Promise.allSettled(this.pendingWrites);
@@ -105,14 +116,30 @@ export class SubagentManager {
     model?: string;
     access?: "read-only" | "workspace-write";
   }) {
+    const access = options.access ?? "workspace-write";
     const workspace = await this.sessions.taskWorkspace(options.workspace);
     await this.checkState();
     const home = await this.codexHome();
+    const selection = await this.modelCatalog.selectModel({
+      requestedModel: options.model,
+      task: options.task,
+      access,
+    });
+    this.logger.info("Selected model for subagent", {
+      model: selection.id,
+      tier: selection.tier,
+      source: selection.source,
+      reason: selection.reason,
+    });
+    if (this.closed) {
+      throw new NerdError("cancelled", "Subagent manager is shutting down.");
+    }
     const session = await this.sessions.startSession({
       workspace,
       ...(options.title ? { title: options.title } : {}),
-      ...(options.model ? { model: options.model } : {}),
-      sandbox: options.access ?? "workspace-write",
+      model: selection.id,
+      exactModel: true,
+      sandbox: access,
     });
     const { record } = await this.withRegistry(() =>
       this.registry.register({
@@ -120,26 +147,38 @@ export class SubagentManager {
         thread: session.session_id,
         workspace,
         title: options.title ?? null,
-        access: options.access ?? "workspace-write",
+        access,
         created: Date.now(),
       }),
     );
+    const warnings = [
+      ...(selection.warning ? [selection.warning] : []),
+      ...safeWarnings(session.warnings),
+    ];
     this.snapshots.set(record.id, { subagent_id: record.id, state: "idle" });
     try {
       const result = await this.submit(record, options.task, true);
       return {
         subagent_id: record.id,
         state: result.state,
-        warnings: safeWarnings(session.warnings),
+        warnings,
       };
     } catch (error) {
       return {
         subagent_id: record.id,
         state: "submission_failed" as const,
         error: publicError(error),
-        warnings: safeWarnings(session.warnings),
+        warnings,
       };
     }
+  }
+
+  async warmModelCatalog(): Promise<boolean> {
+    return this.modelCatalog.warmCatalog();
+  }
+
+  async listModels(options: { refresh?: boolean } = {}): Promise<PublicModelCatalog> {
+    return this.modelCatalog.getPublicCatalog(options);
   }
 
   async send(id: string, message: string, steer: boolean): Promise<SubagentStatus> {

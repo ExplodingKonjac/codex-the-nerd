@@ -35,6 +35,7 @@ Codex subagents (GPT models) are your **execution engine**, not your spokesperso
 - **GPT 6.2 Sol** (`sol`, default): general work — codebase research, implementation, debugging, code review, tests, verification. Best cost/capability balance.
 - **GPT 6.1 Terra** (`terra`, cheapest): mechanical/dummy work — simple lookups, boilerplate, renames, formatting, straightforward test scaffolding. Not for judgment-heavy work.
 - **GPT 6.2 Astra** (`astra`, highest cost): hardest work — subtle algorithms, concurrency/race bugs, deep cross-cutting refactors, security-sensitive reviews, or escalating after `sol` struggles.
+- **Dynamic catalog & auto-selection**: Omit `model` or pass `model: "auto"` to let `codex-the-nerd` auto-select from the persisted live Codex catalog (`~/.config/codex-the-nerd/models.json`, configurable via `CODEX_NERD_MODEL_CONFIG`) while honoring user overrides. Call `list_models` (`refresh: true` to re-analyze) to inspect available models and active tier mappings (`hard` / `general` / `cheap`). Explicit model IDs or aliases always override auto-selection.
 
 ### Access & Concurrency Rules
 

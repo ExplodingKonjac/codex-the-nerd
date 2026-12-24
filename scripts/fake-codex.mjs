@@ -23,6 +23,85 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
         platformOs: process.platform,
       };
       break;
+    case "model/list":
+      result = {
+        data: [
+          {
+            id: "gpt-6.2-astra",
+            model: "gpt-6.2-astra",
+            upgrade: null,
+            upgradeInfo: null,
+            availabilityNux: null,
+            displayName: "GPT 6.2 Astra",
+            description: "Our most capable model for complex coding and professional work.",
+            modelSpecialty: null,
+            hidden: false,
+            supportedReasoningEfforts: [
+              { reasoningEffort: "low", description: "low" },
+              { reasoningEffort: "high", description: "high" },
+            ],
+            defaultReasoningEffort: "high",
+            inputModalities: ["text"],
+            supportsPersonality: false,
+            multiAgentVersion: null,
+            additionalSpeedTiers: [],
+            serviceTiers: [],
+            defaultServiceTier: null,
+            availableAccessPrograms: null,
+            isDefault: false,
+          },
+          {
+            id: "gpt-6.2-sol",
+            model: "gpt-6.2-sol",
+            upgrade: null,
+            upgradeInfo: null,
+            availabilityNux: null,
+            displayName: "GPT 6.2 Sol",
+            description: "Fast, go-to model for coding and everyday work.",
+            modelSpecialty: null,
+            hidden: false,
+            supportedReasoningEfforts: [
+              { reasoningEffort: "low", description: "low" },
+              { reasoningEffort: "high", description: "high" },
+            ],
+            defaultReasoningEffort: "high",
+            inputModalities: ["text"],
+            supportsPersonality: false,
+            multiAgentVersion: null,
+            additionalSpeedTiers: [],
+            serviceTiers: [],
+            defaultServiceTier: null,
+            availableAccessPrograms: null,
+            isDefault: true,
+          },
+          {
+            id: "gpt-6.1-terra",
+            model: "gpt-6.1-terra",
+            upgrade: null,
+            upgradeInfo: null,
+            availabilityNux: null,
+            displayName: "GPT 6.1 Terra",
+            description: "Efficient model that excels at visual understanding and computer use.",
+            modelSpecialty: null,
+            hidden: false,
+            supportedReasoningEfforts: [
+              { reasoningEffort: "low", description: "low" },
+              { reasoningEffort: "high", description: "high" },
+            ],
+            defaultReasoningEffort: "high",
+            inputModalities: ["text", "image"],
+            supportsPersonality: false,
+            multiAgentVersion: null,
+            additionalSpeedTiers: [],
+            serviceTiers: [],
+            defaultServiceTier: null,
+            availableAccessPrograms: null,
+            isDefault: false,
+          },
+        ],
+        nextCursor: null,
+      };
+      break;
     case "thread/start": {
       const threadId = randomUUID();
       const timestamp = Math.floor(Date.now() / 1000);

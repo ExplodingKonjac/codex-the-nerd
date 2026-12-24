@@ -12,6 +12,7 @@ Tool results expose durable `subagent_id` values. Tool names may carry a host-sp
 | `interrupt_subagent` | `subagent_id` | Reports whether interruption was requested. Check the resulting state with a wait tool. |
 | `delete_subagent` | `subagent_id`, `confirm` (`true`) | Permanently deletes the subagent's Codex conversation and local registration once it is no longer needed. |
 | `list_subagents` | optional `workspace`, `limit`, `cursor` | Finds registered tasks in the workspace and its subdirectories. Default page size 20. Pass `next_cursor` to continue. |
+| `list_models` | optional `refresh` (`false`) | Lists accessible Codex models with analyzed capability profiles, active tier mapping, routing mode, `default_model` (or `null` if all are disabled), and `models.json` path. Cold calls or `refresh: true` may update `models.json` and run ephemeral analysis for unknown models. |
 
 Single wait defaults to 30 seconds, subject to the configured maximum. Batch
 wait defaults to zero. A zero-second wait reads the in-memory snapshot and

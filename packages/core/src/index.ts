@@ -7,6 +7,29 @@ export type { NerdErrorCode } from "./errors";
 export { AbortError, asNerdError, NerdError } from "./errors";
 export type { LogContext, Logger, LoggerOptions, LogLevel } from "./logger";
 export { createLogger, silentLogger } from "./logger";
+export type {
+  AnalysisConfidence,
+  AnalysisSource,
+  AnalyzedModel,
+  LlmModelAnalysis,
+  ModelCatalogManagerOptions,
+  ModelConfigFile,
+  ModelCost,
+  ModelSelectionResult,
+  PersistedModelCatalog,
+  PublicModelCatalog,
+  UserModelOverride,
+  UserModelPreferences,
+} from "./model-catalog";
+export {
+  analyzeModelHeuristic,
+  buildTierMapping,
+  classifyTaskTier,
+  computeCatalogFingerprint,
+  defaultUserPreferences,
+  ModelCatalogManager,
+  selectModelFromState,
+} from "./model-catalog";
 export type { ModelRoutingEntry, ModelTier, ResolvedModel } from "./model-routing";
 export {
   DEFAULT_MODEL_ID,
