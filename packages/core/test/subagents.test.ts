@@ -26,6 +26,7 @@ async function fixture() {
     CODEX_NERD_WORKSPACE: workspace,
     CODEX_HOME: path.join(root, "codex"),
     CODEX_NERD_STATE_DIR: path.join(root, "state"),
+    CODEX_NERD_MODEL_CONFIG: path.join(root, "models.json"),
   });
   const fake = new FakeCodexClient();
   function connect(overrides: Partial<NerdConfig> = {}, client = fake) {
@@ -599,5 +600,48 @@ describe("persistent subagents", () => {
       deleted: true,
     });
     expect((await manager.list()).subagents).toEqual([]);
+  });
+
+  it("auto-selects models from the persisted catalog and honors explicit overrides", async () => {
+    const { connect, fake, config } = await fixture();
+    const manager = connect();
+
+    await manager.spawn({
+      task: "Debug this concurrency race condition and deadlock",
+      title: "hard-task",
+      access: "workspace-write",
+    });
+    await manager.spawn({
+      task: "Rename foo to bar and format",
+      title: "cheap-task",
+      access: "workspace-write",
+    });
+    await manager.spawn({
+      task: "Rename foo to bar",
+      title: "override-task",
+      model: "gpt-6.2-astra",
+      access: "workspace-write",
+    });
+
+    const starts = fake.calls
+      .filter((call) => call.method === "thread/start")
+      .map((call) => (call.params as { model?: string }).model);
+    expect(starts).toEqual(["gpt-6.2-astra", "gpt-6.1-terra", "gpt-6.2-astra"]);
+
+    const catalog = await manager.listModels({ refresh: false });
+    expect(catalog.config_path).toBe(config.modelConfigPath);
+    expect(catalog.refreshed).toBe(false);
+    expect(catalog.models).toHaveLength(3);
+    expect(catalog.tier_mapping).toEqual({
+      hard: "gpt-6.2-astra",
+      general: "gpt-6.2-sol",
+      cheap: "gpt-6.1-terra",
+    });
+
+    const refreshed = await manager.listModels({ refresh: true });
+    expect(refreshed.refreshed).toBe(true);
+    const persisted = JSON.parse(await fs.readFile(config.modelConfigPath, "utf8"));
+    expect(persisted.version).toBe(1);
+    expect(persisted.catalog.models).toHaveLength(3);
   });
 });

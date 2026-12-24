@@ -11,6 +11,14 @@ export interface NerdConfig {
   /** Passed through to the child; `CODEX_HOME` is inherited by default. */
   codexHome?: string;
   defaultModel: string;
+  /** True when CODEX_NERD_DEFAULT_MODEL was explicitly configured in the environment. */
+  defaultModelExplicit: boolean;
+  /** Persistent JSON file storing analyzed Codex models and user routing overrides. */
+  modelConfigPath: string;
+  /** Hours before re-checking the live Codex model catalog. */
+  modelCatalogTtlHours: number;
+  /** Allow an ephemeral Codex session to analyze unknown/low-confidence models. */
+  llmModelAnalysis: boolean;
   requireGit: boolean;
   waitDefaultSeconds: number;
   waitMaxSeconds: number;
@@ -27,6 +35,7 @@ export const DEFAULTS = {
   waitDefaultSeconds: 60,
   waitMaxSeconds: 300,
   requestTimeoutMs: 30_000,
+  modelCatalogTtlHours: 24,
 } as const;
 
 function readString(env: NodeJS.ProcessEnv, key: string): string | undefined {
@@ -64,6 +73,14 @@ function defaultStateDir(env: NodeJS.ProcessEnv): string {
   return path.join(os.homedir(), ".local", "state", "codex-the-nerd");
 }
 
+function defaultModelConfigPath(env: NodeJS.ProcessEnv): string {
+  const explicit = readString(env, "CODEX_NERD_MODEL_CONFIG");
+  if (explicit) return path.resolve(explicit);
+  const xdg = readString(env, "XDG_CONFIG_HOME");
+  if (xdg) return path.join(xdg, "codex-the-nerd", "models.json");
+  return path.join(os.homedir(), ".config", "codex-the-nerd", "models.json");
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): NerdConfig {
   const logLevelRaw = readString(env, "CODEX_NERD_LOG")?.toLowerCase();
   const logLevel: LogLevel = ["error", "warn", "info", "debug"].includes(logLevelRaw ?? "")
@@ -87,12 +104,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): NerdConfig {
 
   const maxTurnRaw = readString(env, "CODEX_NERD_MAX_TURN_MINUTES");
   const maxTurnMinutes = maxTurnRaw ? readInt(env, "CODEX_NERD_MAX_TURN_MINUTES", 0, 0, 10_080) : 0;
+  const defaultModelRaw = readString(env, "CODEX_NERD_DEFAULT_MODEL");
 
   return {
     codexBin: readString(env, "CODEX_NERD_CODEX_BIN") ?? "codex",
     codexArgs: ["app-server", "--listen", "stdio://"],
     ...(readString(env, "CODEX_HOME") ? { codexHome: readString(env, "CODEX_HOME") } : {}),
-    defaultModel: readString(env, "CODEX_NERD_DEFAULT_MODEL") ?? DEFAULT_MODEL_ID,
+    defaultModel: defaultModelRaw ?? DEFAULT_MODEL_ID,
+    defaultModelExplicit: Boolean(defaultModelRaw),
+    modelConfigPath: defaultModelConfigPath(env),
+    modelCatalogTtlHours: readInt(
+      env,
+      "CODEX_NERD_MODEL_CATALOG_TTL_HOURS",
+      DEFAULTS.modelCatalogTtlHours,
+      0,
+      8_760,
+    ),
+    llmModelAnalysis: readBool(env, "CODEX_NERD_LLM_MODEL_ANALYSIS", true),
     requireGit: readBool(env, "CODEX_NERD_REQUIRE_GIT", true),
     waitDefaultSeconds,
     waitMaxSeconds,

@@ -44,6 +44,38 @@ const manager = {
     }
     return { subagent_id: id, deleted: true };
   },
+  async listModels(options: { refresh?: boolean } = {}) {
+    return {
+      config_path: "/tmp/models.json",
+      mode: "auto",
+      default_model: "gpt-6.2-sol",
+      tier_mapping: {
+        hard: "gpt-6.2-astra",
+        general: "gpt-6.2-sol",
+        cheap: "gpt-6.1-terra",
+      },
+      fetched_at: "2026-12-24T00:00:00.000Z",
+      refreshed: Boolean(options.refresh),
+      models: [
+        {
+          id: "gpt-6.2-sol",
+          display_name: "GPT 6.2 Sol",
+          description: "Fast, go-to model for coding and everyday work.",
+          is_default: true,
+          disabled: false,
+          tier: "general",
+          cost: "economical",
+          capabilities: ["coding"],
+          best_for: ["General coding"],
+          avoid_for: ["Escalated hard problems"],
+          reasoning_efforts: ["low", "high"],
+          input_modalities: ["text"],
+          confidence: "high",
+          source: "curated",
+        },
+      ],
+    };
+  },
 } as never;
 
 let client: Client | null = null;
@@ -57,7 +89,7 @@ afterEach(async () => {
 });
 
 describe("MCP server surface", () => {
-  it("lists eight tools with declared response schemas and an optional history limit", async () => {
+  it("lists nine tools with declared response schemas and an optional history limit", async () => {
     const { server } = createNerdServer({ config, logger: silentLogger, manager });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
@@ -77,6 +109,7 @@ describe("MCP server surface", () => {
         "interrupt_subagent",
         "delete_subagent",
         "list_subagents",
+        "list_models",
       ].sort(),
     );
 
@@ -229,5 +262,46 @@ describe("MCP server surface", () => {
     expect(deleted.isError).toBeFalsy();
     expect(deleted.structuredContent).toEqual({ subagent_id: "one", deleted: true });
     expect(deleted.content).toEqual([{ type: "text", text: "one deleted" }]);
+  });
+
+  it("exposes list_models with default and refresh=true", async () => {
+    const { server } = createNerdServer({ config, logger: silentLogger, manager });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    closeServer = () => server.close();
+
+    client = new Client({ name: "test", version: "0.0.0" });
+    await client.connect(clientTransport);
+
+    const tools = await client.listTools();
+    const listModelsTool = tools.tools.find((tool) => tool.name === "list_models");
+    expect(listModelsTool?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+    });
+    const cached = await client.callTool({ name: "list_models", arguments: {} });
+    expect(cached.isError).toBeFalsy();
+    expect(cached.structuredContent).toMatchObject({
+      config_path: "/tmp/models.json",
+      mode: "auto",
+      refreshed: false,
+      tier_mapping: {
+        hard: "gpt-6.2-astra",
+        general: "gpt-6.2-sol",
+        cheap: "gpt-6.1-terra",
+      },
+    });
+    const refreshed = await client.callTool({
+      name: "list_models",
+      arguments: { refresh: true },
+    });
+    expect(refreshed.isError).toBeFalsy();
+    expect(refreshed.structuredContent).toMatchObject({ refreshed: true });
+    expect(refreshed.content[0]).toMatchObject({ type: "text" });
+    if (refreshed.content[0]?.type === "text") {
+      expect(refreshed.content[0].text).toContain("gpt-6.2-sol");
+      expect(refreshed.content[0].text).toContain("(refreshed)");
+    }
   });
 });

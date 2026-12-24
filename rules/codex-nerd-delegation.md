@@ -11,7 +11,7 @@ Default to offloading execution and legwork to Codex subagents so the main agent
    - Use `access: "read-only"` for search, codebase research, read-only code review, and verification (safe to run in parallel).
    - Use `access: "workspace-write"` for coding, debugging fixes, refactoring, and review tasks that also write/supplement tests (use separate git worktrees for parallel writers).
    - Enforce testing discipline: coding/execution subagents may write tests, but their prompt **must explicitly forbid running any form of tests**; review subagents statically review test correctness (and write/supplement tests when needed), run tests **only once**, and report all issues together via static analysis.
-   - Choose `model` deliberately:
+   - Choose `model` deliberately (or omit / pass `"auto"` to auto-select from the persisted live Codex catalog via `list_models` while honoring user overrides in `models.json`; explicit IDs or `hard`/`general`/`cheap`/`astra`/`sol`/`terra` always override):
      - **GPT 6.2 Sol** (`sol`, default): general work — codebase research, implementation, review, debugging, tests, verification; best cost/capability.
      - **GPT 6.2 Astra** (`astra`): hardest work, most expensive; only when Sol fails or difficulty is clearly high.
      - **GPT 6.1 Terra** (`terra`): dummy/mechanical work, cheapest; simple lookups, boilerplate, renames, formatting.

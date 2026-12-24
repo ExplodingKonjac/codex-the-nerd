@@ -10,4 +10,6 @@ Workflow:
 
 ${modelRoutingInstructions()}
 
+Dynamic catalog & auto-selection: Omit \`model\` or pass \`model="auto"\` to let codex-the-nerd pick from the persisted live Codex model catalog while honoring user overrides in \`models.json\`. Call \`list_models\` (with optional \`refresh=true\`) to inspect available models, analyzed capability profiles, and tier mappings. An explicit \`model\` ID or tier alias (\`hard\`/\`general\`/\`cheap\` or \`astra\`/\`sol\`/\`terra\`) always overrides auto-selection.
+
 Offload legwork and execution to Codex subagents. Keep direction, product and architectural trade-offs, quality and aesthetic judgment, and undecided irreversible actions for yourself.`;

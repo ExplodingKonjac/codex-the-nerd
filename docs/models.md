@@ -27,10 +27,49 @@ what*.
 
 Choose the model when calling `spawn_subagent`. Follow-up input uses the conversation's settings.
 
-## Live catalog
+## Dynamic discovery & auto-selection
 
-`doctor` checks the catalog and reports `model_routing` as `ok` or `warn`.
-Use `pnpm check:models` to check curated aliases against a logged-in Codex installation.
+`codex-the-nerd` automatically reads the live Codex model catalog via `model/list` (paginated), analyzes each visible model's capabilities, and persists the result together with user preferences in a single JSON file:
+
+- Default path: `~/.config/codex-the-nerd/models.json` (respects `XDG_CONFIG_HOME`)
+- Override path: `CODEX_NERD_MODEL_CONFIG=/path/to/models.json`
+- Cache TTL: `CODEX_NERD_MODEL_CATALOG_TTL_HOURS` (default `24`)
+- Hybrid analysis: metadata heuristics run first; only unknown/low-confidence models trigger an ephemeral read-only Codex session when `CODEX_NERD_LLM_MODEL_ANALYSIS` (default `true`) and `user.llmAnalysis` are enabled. Results are cached and reused until catalog metadata changes or a refresh is requested.
+
+### Preserving user decisions
+
+`models.json` separates `user` preferences from the auto-managed `catalog` section. Automatic refreshes **never** overwrite your `user` block, and malformed JSON files are left untouched with a warning.
+
+```json
+{
+  "version": 1,
+  "user": {
+    "mode": "auto",
+    "defaultModel": null,
+    "tierOverrides": { "hard": "gpt-6.2-astra" },
+    "disabledModels": [],
+    "modelOverrides": {
+      "some-model-id": { "tier": "general", "cost": "economical", "notes": "preferred" }
+    },
+    "llmAnalysis": true
+  },
+  "catalog": { "...": "auto-managed" }
+}
+```
+
+Precedence when calling `spawn_subagent`:
+
+1. Explicit `model` argument (exact model ID, tier alias `hard`/`general`/`cheap`, or legacy alias `astra`/`sol`/`terra`). Passing `"auto"` explicitly opts into task-based auto-selection (unless `user.mode` is `"fixed"`).
+2. `user.mode: "fixed"` (uses `user.defaultModel`, else `CODEX_NERD_DEFAULT_MODEL`, else catalog default).
+3. Explicit `CODEX_NERD_DEFAULT_MODEL` **only when `model` is omitted** (passing `model: "auto"` skips the environment default in auto mode).
+4. Automatic task-based selection from the active `tierMapping` (`hard` / `general` / `cheap`).
+
+## Live catalog & CLI
+
+- MCP tool: `list_models` (pass `refresh: true` to force re-reading and re-analyzing from Codex).
+- CLI: `codex-the-nerd models [--refresh] [--json]`
+- Diagnostics: `doctor` reports both `model_routing` and `model_catalog`.
+- Curated check: `pnpm check:models` checks curated aliases against a logged-in Codex installation.
 
 ## Updating the table
 

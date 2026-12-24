@@ -125,6 +125,22 @@ export async function runDoctor(config: NerdConfig, version: string): Promise<Do
         ? `Curated model IDs missing from the live catalog: ${missing.join(", ")}. Pass a supported exact ID when spawning.`
         : `Curated routing ids present: ${[...curated].join(", ")}`,
     });
+    try {
+      const catalog = await subagents.listModels({ refresh: false });
+      checks.push({
+        name: "model_catalog",
+        status: catalog.warning ? "warn" : "ok",
+        detail: catalog.warning
+          ? `${catalog.warning} (${catalog.config_path})`
+          : `${catalog.models.length} analyzed model(s), mode=${catalog.mode}, hard=${catalog.tier_mapping.hard ?? "none"}, general=${catalog.tier_mapping.general ?? "none"}, cheap=${catalog.tier_mapping.cheap ?? "none"} (${catalog.config_path})`,
+      });
+    } catch (error) {
+      checks.push({
+        name: "model_catalog",
+        status: "warn",
+        detail: `Could not load persistent model catalog (${config.modelConfigPath}): ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const authHint = /auth|login|401|unauthorized|account/i.test(message)
